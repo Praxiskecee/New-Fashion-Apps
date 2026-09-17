@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth } from './firebase';
 import Auth from './components/Auth';
+import Upload from './components/Upload';
 import './index.css';
 
 function App() {
@@ -34,11 +35,14 @@ function App() {
         <Auth />
       ) : (
         <div className="welcome-container">
-          <div className="welcome-card">
-            <h1>Hallo {user.displayName || user.email}, terimakasih telah mencoba login!</h1>
+          <div className="welcome-header">
+            <h1>Hallo {user.displayName || user.email}!</h1>
             <button className="btn-logout" onClick={handleLogout}>
               Logout
             </button>
+          </div>
+          <div className="main-content">
+            <Upload user={user} />
           </div>
         </div>
       )}
