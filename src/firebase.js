@@ -1,16 +1,17 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getDatabase } from 'firebase/database';
+import { getStorage } from 'firebase/storage';
 
 const firebaseConfig = {
-  apiKey: "AIzaSyC6o59N842BEFjC8JwtMJhtr70KdWL693I",
-  authDomain: "clothappedutech.firebaseapp.com",
-  databaseURL: "https://clothappedutech-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "clothappedutech",
-  storageBucket: "clothappedutech.firebasestorage.app",
-  messagingSenderId: "468719421411",
-  appId: "1:468719421411:web:bd36be6a6d3639d02f82d6",
-  measurementId: "G-7Q1N45M0E5"
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  databaseURL: import.meta.env.VITE_FIREBASE_DATABASE_URL,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID
 };
 
 const app = initializeApp(firebaseConfig);
@@ -18,3 +19,4 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 export const db = getDatabase(app);
+export const storage = getStorage(app);
