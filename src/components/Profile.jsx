@@ -1,6 +1,28 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { auth } from '../firebase';
 
 const Profile = ({ user, onNavigate, onLogout, onRemoveAccount }) => {
+  const [resetMessage, setResetMessage] = useState('');
+  const [error, setError] = useState('');
+  const [isResetting, setIsResetting] = useState(false);
+
+  const handleResetPassword = async () => {
+    if (!user?.email) return;
+    setError('');
+    setResetMessage('');
+    setIsResetting(true);
+    
+    try {
+      await sendPasswordResetEmail(auth, user.email);
+      setResetMessage('Link reset password telah dikirim ke email Anda!');
+    } catch (err) {
+      setError(err.message.replace('Firebase: ', ''));
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white rounded-lg shadow-md flex flex-col p-8 items-center">
@@ -23,6 +45,10 @@ const Profile = ({ user, onNavigate, onLogout, onRemoveAccount }) => {
              <span className="text-gray-400 text-sm">Foto Profil</span>
            )}
         </div>
+
+        {/* Notifications */}
+        {error && <div className="w-full bg-red-100 text-red-700 p-3 rounded mb-4 text-sm text-center">{error}</div>}
+        {resetMessage && <div className="w-full bg-green-100 text-green-700 p-3 rounded mb-4 text-sm text-center">{resetMessage}</div>}
 
         {/* Form Fields */}
         <div className="w-full space-y-4 mb-6">
@@ -47,8 +73,12 @@ const Profile = ({ user, onNavigate, onLogout, onRemoveAccount }) => {
             readOnly
           />
           
-          <button className="w-full p-3 border border-gray-300 rounded text-center hover:bg-gray-50 mt-2">
-            Reset Password?
+          <button 
+            onClick={handleResetPassword}
+            disabled={isResetting}
+            className="w-full p-3 border border-gray-300 rounded text-center hover:bg-gray-50 mt-2 disabled:opacity-50"
+          >
+            {isResetting ? 'Mengirim...' : 'Reset Password?'}
           </button>
         </div>
 
