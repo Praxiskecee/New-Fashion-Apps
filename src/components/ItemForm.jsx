@@ -8,13 +8,11 @@ const ItemForm = ({ initialData, onSave, onCancel }) => {
   const [error, setError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
 
-  // Input Validation untuk Upload File
   const handleFileChange = (e) => {
     setError('');
     const selectedFile = e.target.files[0];
     if (!selectedFile) return;
 
-    // Validasi Ekstensi/Tipe (Hanya gambar)
     const validTypes = ['image/jpeg', 'image/png', 'image/jpg'];
     if (!validTypes.includes(selectedFile.type)) {
       setError('Format file tidak valid. Harap unggah .jpg atau .png');
@@ -22,7 +20,6 @@ const ItemForm = ({ initialData, onSave, onCancel }) => {
       return;
     }
 
-    // Validasi Ukuran (Maksimal 2 MB = 2 * 1024 * 1024 bytes)
     const maxSize = 2 * 1024 * 1024;
     if (selectedFile.size > maxSize) {
       setError('Ukuran file terlalu besar. Maksimal 2MB.');

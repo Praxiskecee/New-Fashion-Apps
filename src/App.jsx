@@ -15,8 +15,7 @@ function App() {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
 
-  // App State
-  const [currentView, setCurrentView] = useState('home'); // 'home', 'profile', 'form'
+  const [currentView, setCurrentView] = useState('home'); 
   const [items, setItems] = useState([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
@@ -69,9 +68,8 @@ function App() {
     const confirmInput = prompt('Are you sure want to delete this account? Type "delete" to confirm:');
     if (confirmInput === 'delete') {
       try {
-        // Hapus semua item user terlebih dahulu
         for (const item of items) {
-          await handleDeleteItem(item.id, false); // false agar tidak prompt berkali-kali
+          await handleDeleteItem(item.id, false);
         }
         await deleteUser(user);
       } catch (error) {
@@ -84,7 +82,6 @@ function App() {
     try {
       let imageUrl = editingItem?.imageUrl || '';
       
-      // Jika ada file gambar baru yang diunggah
       if (data.file) {
         const fileRef = storageRef(storage, `wardrobe/${user.uid}/${Date.now()}_${data.file.name}`);
         await uploadBytes(fileRef, data.file);
@@ -101,13 +98,11 @@ function App() {
       };
 
       if (editingItem) {
-        // Edit
         await set(dbRef(db, `wardrobe/${editingItem.id}`), {
           ...editingItem,
           ...itemData
         });
       } else {
-        // Tambah Baru
         itemData.createdAt = new Date().toISOString();
         const newItemRef = push(dbRef(db, 'wardrobe'));
         await set(newItemRef, itemData);
@@ -127,14 +122,10 @@ function App() {
     }
 
     try {
-      // Hapus data dari Realtime Database
       await remove(dbRef(db, `wardrobe/${id}`));
       
-      // (Opsional) Hapus foto dari Storage jika ada imageUrl
       const itemToDelete = items.find(item => item.id === id);
       if (itemToDelete?.imageUrl) {
-        // Cukup rumit menghapus by URL di web client Firebase SDK tanpa reference asli
-        // Tapi kita biarkan dulu atau tangkap errornya
       }
       
       setItems(items.filter(item => item.id !== id));
