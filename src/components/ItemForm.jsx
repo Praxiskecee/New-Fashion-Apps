@@ -32,15 +32,24 @@ const ItemForm = ({ initialData, onSave, onCancel }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name || !category || !label) {
-      setError('Semua kolom teks harus diisi.');
+    const cleanName = name.trim();
+    const cleanCategory = category.trim();
+    const cleanLabel = label.trim();
+
+    if (!cleanName || !cleanCategory || !cleanLabel) {
+      setError('Semua kolom teks harus diisi dengan benar (tidak boleh hanya spasi).');
       return;
     }
 
     setIsUploading(true);
     setError('');
     try {
-      await onSave({ name, category, label, file });
+      await onSave({ 
+        name: cleanName, 
+        category: cleanCategory, 
+        label: cleanLabel, 
+        file 
+      });
     } catch (err) {
       setError('Gagal menyimpan: ' + err.message);
     } finally {
