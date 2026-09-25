@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
 
+const sanitizeFileName = (fileName) => {
+  const extension = fileName.split('.').pop();
+  const nameWithoutExt = fileName.substring(0, fileName.lastIndexOf('.'));
+  const cleanName = nameWithoutExt.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
+  return `${cleanName}-${Date.now()}.${extension}`;
+};
+
 const ItemForm = ({ initialData, onSave, onCancel }) => {
   const [name, setName] = useState(initialData?.name || '');
   const [category, setCategory] = useState(initialData?.category || '');
@@ -43,6 +50,14 @@ const ItemForm = ({ initialData, onSave, onCancel }) => {
 
     setIsUploading(true);
     setError('');
+
+    let finalFileName = null;
+    if (file) {
+      finalFileName = sanitizeFileName(file.name);
+      // Log sementara untuk memastikan sanitasi berjalan (akan dihapus di Fitur 3)
+      console.log("Nama file bersih yang siap di-upload:", finalFileName);
+    }
+
     try {
       await onSave({ 
         name: cleanName, 
