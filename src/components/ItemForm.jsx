@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { storage } from '../firebase';
 
 const sanitizeFileName = (fileName) => {
   const extension = fileName.split('.').pop();
@@ -7,7 +9,7 @@ const sanitizeFileName = (fileName) => {
   return `${cleanName}-${Date.now()}.${extension}`;
 };
 
-const ItemForm = ({ initialData, onSave, onCancel }) => {
+const ItemForm = ({ initialData, onSave, onCancel, user }) => {
   const [name, setName] = useState(initialData?.name || '');
   const [category, setCategory] = useState(initialData?.category || '');
   const [label, setLabel] = useState(initialData?.label || '');
@@ -51,19 +53,21 @@ const ItemForm = ({ initialData, onSave, onCancel }) => {
     setIsUploading(true);
     setError('');
 
-    let finalFileName = null;
-    if (file) {
-      finalFileName = sanitizeFileName(file.name);
-      // Log sementara untuk memastikan sanitasi berjalan (akan dihapus di Fitur 3)
-      console.log("Nama file bersih yang siap di-upload:", finalFileName);
-    }
+    let imageUrl = initialData?.imageUrl || '';
 
     try {
+      if (file) {
+        const finalFileName = sanitizeFileName(file.name);
+        const storageRef = ref(storage, `wardrobe/${user?.uid || 'guest'}/${finalFileName}`);
+        const snapshot = await uploadBytes(storageRef, file);
+        imageUrl = await getDownloadURL(snapshot.ref);
+      }
+
       await onSave({ 
         name: cleanName, 
         category: cleanCategory, 
         label: cleanLabel, 
-        file 
+        imageUrl 
       });
     } catch (err) {
       setError('Gagal menyimpan: ' + err.message);

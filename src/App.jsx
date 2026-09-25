@@ -80,20 +80,12 @@ function App() {
 
   const handleSaveItem = async (data) => {
     try {
-      let imageUrl = editingItem?.imageUrl || '';
-      
-      if (data.file) {
-        const fileRef = storageRef(storage, `wardrobe/${user.uid}/${Date.now()}_${data.file.name}`);
-        await uploadBytes(fileRef, data.file);
-        imageUrl = await getDownloadURL(fileRef);
-      }
-
       const itemData = {
         userId: user.uid,
         name: data.name,
         category: data.category,
         label: data.label,
-        imageUrl: imageUrl,
+        imageUrl: data.imageUrl,
         updatedAt: new Date().toISOString()
       };
 
@@ -178,6 +170,7 @@ function App() {
               initialData={editingItem}
               onSave={handleSaveItem}
               onCancel={() => handleNavigate('home')}
+              user={user}
             />
           )}
         </>
