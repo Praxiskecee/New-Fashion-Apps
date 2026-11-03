@@ -8,11 +8,14 @@ service firebase.storage {
       // Mengizinkan BACA (melihat foto) HANYA JIKA user sudah login dan ID-nya sesuai
       allow read: if request.auth != null && request.auth.uid == userId;
       
-      // Mengizinkan TULIS (upload foto) HANYA JIKA memenuhi 3 syarat:
-      allow write: if request.auth != null                     // 1. Harus sudah login
-                   && request.auth.uid == userId               // (tambahan) hanya boleh upload ke foldernya sendiri
-                   && request.resource.size < 2 * 1024 * 1024  // 2. Maksimal ukuran 2MB
-                   && request.resource.contentType.matches('image/.*'); // 3. Format file harus gambar
+      // Mengizinkan UPLOAD / PERBARUI foto HANYA JIKA memenuhi syarat:
+      allow create, update: if request.auth != null 
+                            && request.auth.uid == userId
+                            && request.resource.size < 2 * 1024 * 1024
+                            && request.resource.contentType.matches('image/.*');
+
+      // Mengizinkan HAPUS foto milik sendiri
+      allow delete: if request.auth != null && request.auth.uid == userId;
     }
   }
 }

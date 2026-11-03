@@ -9,6 +9,8 @@ import Home from './components/Home';
 import Profile from './components/Profile';
 import ItemForm from './components/ItemForm';
 
+import { extractStoragePath } from './components/SecureImage';
+
 import './index.css';
 
 function App() {
@@ -85,7 +87,8 @@ function App() {
         name: data.name,
         category: data.category,
         label: data.label,
-        imageUrl: data.imageUrl,
+        storagePath: data.storagePath || '',
+        imageUrl: data.imageUrl || '',
         updatedAt: new Date().toISOString()
       };
 
@@ -114,12 +117,18 @@ function App() {
     }
 
     try {
-      await remove(dbRef(db, `wardrobe/${id}`));
-      
       const itemToDelete = items.find(item => item.id === id);
-      if (itemToDelete?.imageUrl) {
-      }
+      const pathToDelete = itemToDelete?.storagePath || (itemToDelete?.imageUrl ? extractStoragePath(itemToDelete.imageUrl) : null);
       
+      if (pathToDelete) {
+        try {
+          await deleteObject(storageRef(storage, pathToDelete));
+        } catch (storageErr) {
+          console.warn("Storage deletion warning (file might not exist):", storageErr);
+        }
+      }
+
+      await remove(dbRef(db, `wardrobe/${id}`));
       setItems(items.filter(item => item.id !== id));
     } catch (error) {
       console.error("Gagal menghapus:", error);

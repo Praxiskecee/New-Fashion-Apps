@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../firebase';
+import SecureImage, { extractStoragePath } from './SecureImage';
 
 const sanitizeFileName = (fileName) => {
   const extension = fileName.split('.').pop();
@@ -14,8 +15,19 @@ const ItemForm = ({ initialData, onSave, onCancel, user }) => {
   const [category, setCategory] = useState(initialData?.category || '');
   const [label, setLabel] = useState(initialData?.label || '');
   const [file, setFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
   const [error, setError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
+
+  useEffect(() => {
+    if (file) {
+      const objectUrl = URL.createObjectURL(file);
+      setPreviewUrl(objectUrl);
+      return () => URL.revokeObjectURL(objectUrl);
+    } else {
+      setPreviewUrl(null);
+    }
+  }, [file]);
 
   const handleFileChange = (e) => {
     setError('');
@@ -53,13 +65,16 @@ const ItemForm = ({ initialData, onSave, onCancel, user }) => {
     setIsUploading(true);
     setError('');
 
+    let storagePath = initialData?.storagePath || extractStoragePath(initialData?.imageUrl) || '';
     let imageUrl = initialData?.imageUrl || '';
 
     try {
       if (file) {
         const finalFileName = sanitizeFileName(file.name);
-        const storageRef = ref(storage, `wardrobe/${user?.uid || 'guest'}/${finalFileName}`);
+        const targetPath = `wardrobe/${user?.uid || 'guest'}/${finalFileName}`;
+        const storageRef = ref(storage, targetPath);
         const snapshot = await uploadBytes(storageRef, file);
+        storagePath = targetPath;
         imageUrl = await getDownloadURL(snapshot.ref);
       }
 
@@ -67,6 +82,7 @@ const ItemForm = ({ initialData, onSave, onCancel, user }) => {
         name: cleanName, 
         category: cleanCategory, 
         label: cleanLabel, 
+        storagePath,
         imageUrl 
       });
     } catch (err) {
@@ -133,9 +149,36 @@ const ItemForm = ({ initialData, onSave, onCancel, user }) => {
               onChange={handleFileChange}
               className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-gray-200 file:text-gray-700 hover:file:bg-gray-300"
             />
-            {initialData?.imageUrl && !file && (
-              <p className="text-xs mt-2 text-green-600">Gambar saat ini sudah tersimpan.</p>
-            )}
+            
+            {/* Pratinjau Gambar Aman */}
+            {previewUrl ? (
+              <div className="mt-3 flex items-center gap-3 p-2 bg-white rounded border">
+                <div 
+                  className="w-12 h-12 rounded overflow-hidden relative select-none border"
+                  onContextMenu={(e) => e.preventDefault()}
+                >
+                  <img 
+                    src={previewUrl} 
+                    alt="Preview Baru" 
+                    className="w-full h-full object-cover pointer-events-none select-none"
+                    draggable={false}
+                    onContextMenu={(e) => e.preventDefault()}
+                  />
+                  <div className="absolute inset-0 bg-transparent" onContextMenu={(e) => e.preventDefault()} />
+                </div>
+                <p className="text-xs text-blue-600 font-medium">Foto baru dipilih</p>
+              </div>
+            ) : (initialData?.storagePath || initialData?.imageUrl) ? (
+              <div className="mt-3 flex items-center gap-3 p-2 bg-white rounded border">
+                <SecureImage 
+                  storagePath={initialData?.storagePath}
+                  src={initialData?.imageUrl}
+                  alt={initialData?.name || 'Pakaian'}
+                  className="w-12 h-12 rounded object-cover border"
+                />
+                <p className="text-xs text-green-600 font-medium">Foto saat ini tersimpan aman</p>
+              </div>
+            ) : null}
           </div>
 
           <button 
