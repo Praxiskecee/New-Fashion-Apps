@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../firebase';
 import SecureImage, { extractStoragePath } from './SecureImage';
+import { callGeminiVision } from '../services/geminiService';
+import { parseAndValidateClothingAiResponse } from '../utils/aiResponseParser';
 
 const sanitizeFileName = (fileName) => {
   const extension = fileName.split('.').pop();
@@ -19,6 +21,11 @@ const ItemForm = ({ initialData, onSave, onCancel, user }) => {
   const [error, setError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
 
+  // State untuk Gemini Vision AI
+  const [isAiLoading, setIsAiLoading] = useState(false);
+  const [aiMessage, setAiMessage] = useState('');
+  const [aiError, setAiError] = useState('');
+
   useEffect(() => {
     if (file) {
       const objectUrl = URL.createObjectURL(file);
@@ -29,8 +36,35 @@ const ItemForm = ({ initialData, onSave, onCancel, user }) => {
     }
   }, [file]);
 
+  const handleAnalyzeWithAi = async (targetFile) => {
+    const fileToScan = targetFile || file;
+    if (!fileToScan) return;
+
+    setIsAiLoading(true);
+    setAiError('');
+    setAiMessage('');
+
+    try {
+      const rawAiText = await callGeminiVision(fileToScan);
+      const result = parseAndValidateClothingAiResponse(rawAiText);
+
+      // Otomatis isi kolom form dengan rekomendasi AI
+      setName(result.name);
+      setCategory(result.category);
+      setLabel(result.label);
+      setAiMessage('✨ Berhasil diisi otomatis oleh AI! Anda tetap dapat meninjau dan mengedit nilainya.');
+    } catch (err) {
+      console.warn('Gagal analisis AI:', err);
+      setAiError(err.message || 'Gagal menganalisis gambar dengan AI. Silakan isi manual.');
+    } finally {
+      setIsAiLoading(false);
+    }
+  };
+
   const handleFileChange = (e) => {
     setError('');
+    setAiError('');
+    setAiMessage('');
     const selectedFile = e.target.files[0];
     if (!selectedFile) return;
 
@@ -49,6 +83,9 @@ const ItemForm = ({ initialData, onSave, onCancel, user }) => {
     }
 
     setFile(selectedFile);
+
+    // Otomatis picu analisis Gemini AI saat foto baru dipilih
+    handleAnalyzeWithAi(selectedFile);
   };
 
   const handleSubmit = async (e) => {
@@ -107,66 +144,106 @@ const ItemForm = ({ initialData, onSave, onCancel, user }) => {
           </button>
         </div>
 
-        <h2 className="text-xl font-bold mb-6 w-full text-left">
+        <h2 className="text-xl font-bold mb-4 w-full text-left">
           {initialData ? 'Edit Pakaian' : 'Tambah Pakaian'}
         </h2>
 
+        {/* Error Umum */}
         {error && (
           <div className="w-full bg-red-100 text-red-700 p-3 rounded mb-4 text-sm">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="w-full space-y-4">
-          <input 
-            type="text" 
-            placeholder="Nama Pakaian" 
-            value={name}
-            onChange={e => setName(e.target.value)}
-            className="w-full p-3 border border-gray-300 rounded"
-          />
-          <input 
-            type="text" 
-            placeholder="Kategori" 
-            value={category}
-            onChange={e => setCategory(e.target.value)}
-            className="w-full p-3 border border-gray-300 rounded"
-          />
-          <input 
-            type="text" 
-            placeholder="Label Pakaian" 
-            value={label}
-            onChange={e => setLabel(e.target.value)}
-            className="w-full p-3 border border-gray-300 rounded"
-          />
+        {/* Banner Indikator AI Loading */}
+        {isAiLoading && (
+          <div className="w-full bg-blue-50 border border-blue-200 text-blue-700 p-3 rounded mb-4 text-sm flex items-center gap-2 animate-pulse">
+            <svg className="animate-spin h-4 w-4 text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+            </svg>
+            <span>✨ Gemini AI sedang menganalisis foto pakaian & mengisi kolom form...</span>
+          </div>
+        )}
 
-          {/* Upload File Input */}
+        {/* Banner AI Sukses */}
+        {aiMessage && !isAiLoading && (
+          <div className="w-full bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4 text-xs flex items-center justify-between">
+            <span>{aiMessage}</span>
+            {file && (
+              <button 
+                type="button" 
+                onClick={() => handleAnalyzeWithAi(file)}
+                className="text-xs font-semibold underline text-green-900 hover:text-green-950 shrink-0 ml-2 cursor-pointer"
+              >
+                Scan Ulang
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Banner AI Gagal/Peringatan */}
+        {aiError && !isAiLoading && (
+          <div className="w-full bg-amber-50 border border-amber-200 text-amber-800 p-3 rounded mb-4 text-xs flex items-center justify-between">
+            <span>⚠️ {aiError}</span>
+            {file && (
+              <button 
+                type="button" 
+                onClick={() => handleAnalyzeWithAi(file)}
+                className="text-xs font-semibold underline text-amber-900 hover:text-amber-950 shrink-0 ml-2 cursor-pointer"
+              >
+                Coba Lagi
+              </button>
+            )}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="w-full space-y-4">
+          
+          {/* Upload File Input Terlebih Dahulu agar user upload dan langsung terisi AI */}
           <div className="w-full border border-gray-300 p-3 rounded bg-gray-50">
-            <label className="block text-sm font-medium text-gray-700 mb-2">Upload Foto (Opsional, max 2MB)</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Upload Foto Pakaian (Maksimal 2MB)</label>
+            <p className="text-xs text-gray-500 mb-2">Foto otomatis dideteksi oleh Gemini AI untuk mengisi nama, kategori, dan label.</p>
+            
             <input 
               type="file" 
               accept="image/jpeg, image/png, image/jpg"
               onChange={handleFileChange}
-              className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-gray-200 file:text-gray-700 hover:file:bg-gray-300"
+              disabled={isAiLoading || isUploading}
+              className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-gray-200 file:text-gray-700 hover:file:bg-gray-300 disabled:opacity-50"
             />
             
             {/* Pratinjau Gambar Aman */}
             {previewUrl ? (
-              <div className="mt-3 flex items-center gap-3 p-2 bg-white rounded border">
-                <div 
-                  className="w-12 h-12 rounded overflow-hidden relative select-none border"
-                  onContextMenu={(e) => e.preventDefault()}
-                >
-                  <img 
-                    src={previewUrl} 
-                    alt="Preview Baru" 
-                    className="w-full h-full object-cover pointer-events-none select-none"
-                    draggable={false}
+              <div className="mt-3 flex items-center justify-between p-2 bg-white rounded border">
+                <div className="flex items-center gap-3">
+                  <div 
+                    className="w-14 h-14 rounded overflow-hidden relative select-none border"
                     onContextMenu={(e) => e.preventDefault()}
-                  />
-                  <div className="absolute inset-0 bg-transparent" onContextMenu={(e) => e.preventDefault()} />
+                  >
+                    <img 
+                      src={previewUrl} 
+                      alt="Preview Baru" 
+                      className="w-full h-full object-cover pointer-events-none select-none"
+                      draggable={false}
+                      onContextMenu={(e) => e.preventDefault()}
+                    />
+                    <div className="absolute inset-0 bg-transparent" onContextMenu={(e) => e.preventDefault()} />
+                  </div>
+                  <div>
+                    <p className="text-xs text-blue-600 font-medium">Foto siap dianalisis</p>
+                    <p className="text-[10px] text-gray-400">{file?.name}</p>
+                  </div>
                 </div>
-                <p className="text-xs text-blue-600 font-medium">Foto baru dipilih</p>
+
+                <button
+                  type="button"
+                  onClick={() => handleAnalyzeWithAi(file)}
+                  disabled={isAiLoading}
+                  className="px-2.5 py-1 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded hover:bg-blue-100 disabled:opacity-50 cursor-pointer"
+                >
+                  {isAiLoading ? 'Menganalisis...' : '✨ Deteksi AI'}
+                </button>
               </div>
             ) : (initialData?.storagePath || initialData?.imageUrl) ? (
               <div className="mt-3 flex items-center gap-3 p-2 bg-white rounded border">
@@ -181,12 +258,48 @@ const ItemForm = ({ initialData, onSave, onCancel, user }) => {
             ) : null}
           </div>
 
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 mb-1">Nama Pakaian</label>
+            <input 
+              type="text" 
+              placeholder="Contoh: Kemeja Flanel Merah" 
+              value={name}
+              onChange={e => setName(e.target.value)}
+              disabled={isAiLoading || isUploading}
+              className="w-full p-3 border border-gray-300 rounded focus:border-blue-500 focus:outline-hidden disabled:bg-gray-100"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 mb-1">Kategori</label>
+            <input 
+              type="text" 
+              placeholder="Contoh: Baju, Celana, Jaket, Sepatu" 
+              value={category}
+              onChange={e => setCategory(e.target.value)}
+              disabled={isAiLoading || isUploading}
+              className="w-full p-3 border border-gray-300 rounded focus:border-blue-500 focus:outline-hidden disabled:bg-gray-100"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 mb-1">Label / Gaya Pakaian</label>
+            <input 
+              type="text" 
+              placeholder="Contoh: Casual Santai (Hitam Polos)" 
+              value={label}
+              onChange={e => setLabel(e.target.value)}
+              disabled={isAiLoading || isUploading}
+              className="w-full p-3 border border-gray-300 rounded focus:border-blue-500 focus:outline-hidden disabled:bg-gray-100"
+            />
+          </div>
+
           <button 
             type="submit" 
-            disabled={isUploading}
-            className="w-full p-3 border border-gray-300 rounded hover:bg-gray-50 mt-4 disabled:opacity-50"
+            disabled={isUploading || isAiLoading}
+            className="w-full p-3 bg-gray-900 text-white font-medium rounded hover:bg-gray-800 transition-colors mt-4 disabled:opacity-50 cursor-pointer"
           >
-            {isUploading ? 'Menyimpan...' : 'Simpan Pakaian'}
+            {isUploading ? 'Menyimpan...' : (initialData ? 'Perbarui Pakaian' : 'Simpan Pakaian')}
           </button>
         </form>
 
