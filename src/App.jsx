@@ -180,6 +180,7 @@ function App() {
               onSave={handleSaveItem}
               onCancel={() => handleNavigate('home')}
               user={user}
+              existingItems={items}
             />
           )}
         </>

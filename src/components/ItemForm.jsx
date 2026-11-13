@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../firebase';
 import SecureImage, { extractStoragePath } from './SecureImage';
-import { callGeminiVision } from '../services/geminiService';
-import { parseAndValidateClothingAiResponse } from '../utils/aiResponseParser';
+import { callGeminiVision, findSimilarClothing } from '../services/geminiService';
+import { parseAndValidateClothingAiResponse, parseAndValidateSimilarItemsResponse } from '../utils/aiResponseParser';
 
 const sanitizeFileName = (fileName) => {
   const extension = fileName.split('.').pop();
@@ -12,7 +12,7 @@ const sanitizeFileName = (fileName) => {
   return `${cleanName}-${Date.now()}.${extension}`;
 };
 
-const ItemForm = ({ initialData, onSave, onCancel, user }) => {
+const ItemForm = ({ initialData, onSave, onCancel, user, existingItems = [] }) => {
   const [name, setName] = useState(initialData?.name || '');
   const [category, setCategory] = useState(initialData?.category || '');
   const [label, setLabel] = useState(initialData?.label || '');
@@ -25,6 +25,10 @@ const ItemForm = ({ initialData, onSave, onCancel, user }) => {
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [aiMessage, setAiMessage] = useState('');
   const [aiError, setAiError] = useState('');
+
+  // State untuk Pencocokan Pakaian Serupa
+  const [similarMatches, setSimilarMatches] = useState([]);
+  const [isCheckingSimilarity, setIsCheckingSimilarity] = useState(false);
 
   useEffect(() => {
     if (file) {
@@ -43,6 +47,7 @@ const ItemForm = ({ initialData, onSave, onCancel, user }) => {
     setIsAiLoading(true);
     setAiError('');
     setAiMessage('');
+    setSimilarMatches([]);
 
     try {
       const rawAiText = await callGeminiVision(fileToScan);
@@ -53,6 +58,21 @@ const ItemForm = ({ initialData, onSave, onCancel, user }) => {
       setCategory(result.category);
       setLabel(result.label);
       setAiMessage('✨ Berhasil diisi otomatis oleh AI! Anda tetap dapat meninjau dan mengedit nilainya.');
+
+      // Periksa kemiripan dengan koleksi pakaian yang sudah ada di lemari
+      const candidateList = (existingItems || []).filter(item => item.id !== initialData?.id);
+      if (candidateList.length > 0) {
+        setIsCheckingSimilarity(true);
+        try {
+          const rawSimilar = await findSimilarClothing(result, candidateList);
+          const parsedMatches = parseAndValidateSimilarItemsResponse(rawSimilar, candidateList);
+          setSimilarMatches(parsedMatches);
+        } catch (simErr) {
+          console.warn('Pengecekan kemiripan dilewati:', simErr);
+        } finally {
+          setIsCheckingSimilarity(false);
+        }
+      }
     } catch (err) {
       console.warn('Gagal analisis AI:', err);
       setAiError(err.message || 'Gagal menganalisis gambar dengan AI. Silakan isi manual.');
@@ -257,6 +277,51 @@ const ItemForm = ({ initialData, onSave, onCancel, user }) => {
               </div>
             ) : null}
           </div>
+
+          {/* Status Pengecekan Kemiripan */}
+          {isCheckingSimilarity && (
+            <div className="w-full bg-blue-50 border border-blue-200 text-blue-700 p-2.5 rounded-lg text-xs flex items-center gap-2 animate-pulse">
+              <svg className="animate-spin h-3.5 w-3.5 text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+              </svg>
+              <span>Memeriksa apakah ada pakaian serupa di lemarimu...</span>
+            </div>
+          )}
+
+          {/* Kartu Peringatan Pakaian Serupa Ditemukan */}
+          {similarMatches.length > 0 && !isCheckingSimilarity && (
+            <div className="w-full bg-amber-50 border border-amber-300 rounded-lg p-3 text-xs">
+              <div className="flex items-center justify-between text-amber-900 font-bold mb-2">
+                <span className="flex items-center gap-1.5">
+                  <span>⚠️</span> Ditemukan {similarMatches.length} Pakaian Serupa di Lemari:
+                </span>
+                <span className="text-[10px] text-amber-700 font-normal">Cek agar tidak dobel</span>
+              </div>
+              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                {similarMatches.map((match) => (
+                  <div key={match.id} className="flex items-center justify-between gap-2.5 p-2 bg-white rounded border border-amber-200 shadow-2xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <SecureImage
+                        storagePath={match.storagePath}
+                        src={match.imageUrl}
+                        alt={match.name}
+                        className="w-10 h-10 rounded object-cover border shrink-0 bg-gray-50"
+                      />
+                      <div className="truncate">
+                        <p className="font-semibold text-gray-800 text-xs truncate">{match.name}</p>
+                        <p className="text-[10px] text-gray-500 truncate">{match.category} • {match.label}</p>
+                        <p className="text-[10px] text-amber-700 italic truncate">{match.reason}</p>
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-900 shrink-0 border border-amber-300">
+                      {match.similarityPercentage}% Mirip
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-gray-600 mb-1">Nama Pakaian</label>

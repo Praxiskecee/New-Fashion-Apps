@@ -1,8 +1,49 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import SecureImage from './SecureImage';
+import { findSimilarClothing } from '../services/geminiService';
+import { parseAndValidateSimilarItemsResponse } from '../utils/aiResponseParser';
 
 const Home = ({ user, items, loading, onNavigate, onEdit, onDelete }) => {
   const [previewItem, setPreviewItem] = useState(null);
+  const [similarItems, setSimilarItems] = useState([]);
+  const [isFindingSimilar, setIsFindingSimilar] = useState(false);
+
+  useEffect(() => {
+    if (!previewItem) {
+      setSimilarItems([]);
+      setIsFindingSimilar(false);
+      return;
+    }
+
+    const candidateItems = (items || []).filter(item => item.id !== previewItem.id);
+    if (candidateItems.length === 0) {
+      setSimilarItems([]);
+      setIsFindingSimilar(false);
+      return;
+    }
+
+    let isMounted = true;
+    setIsFindingSimilar(true);
+    setSimilarItems([]);
+
+    findSimilarClothing(previewItem, candidateItems)
+      .then((raw) => {
+        if (!isMounted) return;
+        const matches = parseAndValidateSimilarItemsResponse(raw, candidateItems);
+        setSimilarItems(matches);
+      })
+      .catch((err) => {
+        console.warn('Gagal mencari kemiripan pakaian:', err);
+        if (isMounted) setSimilarItems([]);
+      })
+      .finally(() => {
+        if (isMounted) setIsFindingSimilar(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [previewItem, items]);
 
   return (
     <div className="min-h-screen bg-gray-100 p-4 flex justify-center">
@@ -141,17 +182,75 @@ const Home = ({ user, items, loading, onNavigate, onEdit, onDelete }) => {
             </div>
 
             {/* Modal Image Body with Security Protection */}
-            <div 
-              className="p-4 bg-gray-100 flex items-center justify-center min-h-[320px] max-h-[65vh] overflow-hidden select-none"
-              onContextMenu={(e) => e.preventDefault()}
-            >
-              <SecureImage 
-                storagePath={previewItem.storagePath}
-                src={previewItem.imageUrl}
-                alt={previewItem.name}
-                className="w-full h-80 rounded-lg shadow-inner bg-white"
-                imgClassName="w-full h-full object-contain"
-              />
+            <div className="overflow-y-auto max-h-[75vh] flex flex-col">
+              <div 
+                className="p-4 bg-gray-100 flex items-center justify-center min-h-[260px] max-h-[45vh] overflow-hidden select-none shrink-0"
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                <SecureImage 
+                  storagePath={previewItem.storagePath}
+                  src={previewItem.imageUrl}
+                  alt={previewItem.name}
+                  className="w-full h-72 rounded-lg shadow-inner bg-white"
+                  imgClassName="w-full h-full object-contain"
+                />
+              </div>
+
+              {/* Bagian Pakaian yang Mirip di Lemari */}
+              <div className="p-4 border-t bg-gray-50 border-gray-200">
+                <div className="flex items-center justify-between mb-2.5">
+                  <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <span>✨</span> Pakaian yang Mirip di Lemari
+                  </h4>
+                  {isFindingSimilar && (
+                    <span className="text-[11px] text-blue-600 flex items-center gap-1 font-medium animate-pulse">
+                      <svg className="animate-spin h-3 w-3 text-blue-600" viewBox="0 0 24 24" fill="none">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                      </svg>
+                      Mencari kemiripan...
+                    </span>
+                  )}
+                </div>
+
+                {isFindingSimilar ? (
+                  <div className="p-4 bg-white rounded-lg border border-gray-200 text-center text-xs text-gray-500 animate-pulse">
+                    Gemini AI sedang memindai pakaian serupa di lemarimu...
+                  </div>
+                ) : similarItems.length > 0 ? (
+                  <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                    {similarItems.map((sim) => (
+                      <div 
+                        key={sim.id} 
+                        className="flex items-center justify-between gap-3 p-2 bg-white rounded-lg border border-gray-200 shadow-2xs hover:border-blue-300 transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <SecureImage
+                            storagePath={sim.storagePath}
+                            src={sim.imageUrl}
+                            alt={sim.name}
+                            className="w-12 h-12 rounded-md object-cover border shrink-0 bg-gray-50"
+                          />
+                          <div className="truncate">
+                            <p className="font-semibold text-gray-900 text-xs truncate">{sim.name}</p>
+                            <p className="text-[10px] text-gray-500 truncate">{sim.category} • {sim.label}</p>
+                            <p className="text-[10px] text-blue-700 italic truncate mt-0.5">{sim.reason}</p>
+                          </div>
+                        </div>
+                        <span className="px-2.5 py-1 text-[11px] font-bold rounded-full bg-blue-50 text-blue-700 shrink-0 border border-blue-200">
+                          {sim.similarityPercentage}% Mirip
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-3 bg-white rounded-lg border border-gray-200 text-center text-xs text-gray-400">
+                    {(items || []).filter(it => it.id !== previewItem?.id).length === 0
+                      ? 'Belum ada pakaian lain di lemari untuk dibandingkan.'
+                      : 'Tidak ditemukan pakaian lain yang mirip (pakaian ini unik!).'}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Modal Footer */}
