@@ -29,6 +29,7 @@ const ItemForm = ({ initialData, onSave, onCancel, user, existingItems = [] }) =
   // State untuk Pencocokan Pakaian Serupa
   const [similarMatches, setSimilarMatches] = useState([]);
   const [isCheckingSimilarity, setIsCheckingSimilarity] = useState(false);
+  const [similarityFeedback, setSimilarityFeedback] = useState('');
 
   useEffect(() => {
     if (file) {
@@ -48,6 +49,7 @@ const ItemForm = ({ initialData, onSave, onCancel, user, existingItems = [] }) =
     setAiError('');
     setAiMessage('');
     setSimilarMatches([]);
+    setSimilarityFeedback('');
 
     try {
       const rawAiText = await callGeminiVision(fileToScan);
@@ -58,21 +60,6 @@ const ItemForm = ({ initialData, onSave, onCancel, user, existingItems = [] }) =
       setCategory(result.category);
       setLabel(result.label);
       setAiMessage('✨ Berhasil diisi otomatis oleh AI! Anda tetap dapat meninjau dan mengedit nilainya.');
-
-      // Periksa kemiripan dengan koleksi pakaian yang sudah ada di lemari
-      const candidateList = (existingItems || []).filter(item => item.id !== initialData?.id);
-      if (candidateList.length > 0) {
-        setIsCheckingSimilarity(true);
-        try {
-          const rawSimilar = await findSimilarClothing(result, candidateList);
-          const parsedMatches = parseAndValidateSimilarItemsResponse(rawSimilar, candidateList);
-          setSimilarMatches(parsedMatches);
-        } catch (simErr) {
-          console.warn('Pengecekan kemiripan dilewati:', simErr);
-        } finally {
-          setIsCheckingSimilarity(false);
-        }
-      }
     } catch (err) {
       console.warn('Gagal analisis AI:', err);
       setAiError(err.message || 'Gagal menganalisis gambar dengan AI. Silakan isi manual.');
@@ -81,10 +68,48 @@ const ItemForm = ({ initialData, onSave, onCancel, user, existingItems = [] }) =
     }
   };
 
+  const handleCheckSimilarity = async () => {
+    const candidateList = (existingItems || []).filter(item => item.id !== initialData?.id);
+    if (candidateList.length === 0) {
+      setSimilarityFeedback('Belum ada pakaian lain di lemari untuk dibandingkan.');
+      return;
+    }
+
+    if (!name.trim() && !category.trim() && !label.trim()) {
+      setSimilarityFeedback('Harap isi atau deteksi nama/kategori pakaian terlebih dahulu.');
+      return;
+    }
+
+    setIsCheckingSimilarity(true);
+    setSimilarityFeedback('');
+    setSimilarMatches([]);
+
+    try {
+      const currentItemData = {
+        name: name.trim(),
+        category: category.trim(),
+        label: label.trim(),
+      };
+      const rawSimilar = await findSimilarClothing(currentItemData, candidateList);
+      const parsedMatches = parseAndValidateSimilarItemsResponse(rawSimilar, candidateList);
+      setSimilarMatches(parsedMatches);
+      if (parsedMatches.length === 0) {
+        setSimilarityFeedback('Tidak ditemukan pakaian serupa di lemarimu (pakaian ini unik!).');
+      }
+    } catch (simErr) {
+      console.warn('Pengecekan kemiripan gagal:', simErr);
+      setSimilarityFeedback('Gagal memeriksa kemiripan: ' + (simErr.message || 'Silakan coba lagi.'));
+    } finally {
+      setIsCheckingSimilarity(false);
+    }
+  };
+
   const handleFileChange = (e) => {
     setError('');
     setAiError('');
     setAiMessage('');
+    setSimilarMatches([]);
+    setSimilarityFeedback('');
     const selectedFile = e.target.files[0];
     if (!selectedFile) return;
 
@@ -278,50 +303,83 @@ const ItemForm = ({ initialData, onSave, onCancel, user, existingItems = [] }) =
             ) : null}
           </div>
 
-          {/* Status Pengecekan Kemiripan */}
-          {isCheckingSimilarity && (
-            <div className="w-full bg-blue-50 border border-blue-200 text-blue-700 p-2.5 rounded-lg text-xs flex items-center gap-2 animate-pulse">
-              <svg className="animate-spin h-3.5 w-3.5 text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-              </svg>
-              <span>Memeriksa apakah ada pakaian serupa di lemarimu...</span>
+          {/* Fitur Manual Cek Kemiripan */}
+          <div className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-gray-800">Cek Pakaian Serupa di Lemari</p>
+                <p className="text-[11px] text-gray-500">Cek apakah pakaian ini mirip dengan yang sudah ada di lemari</p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCheckSimilarity}
+                disabled={isCheckingSimilarity || isAiLoading || (!name.trim() && !category.trim() && !file)}
+                className="px-3 py-1.5 text-xs font-medium text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-md transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1.5 shrink-0 ml-2"
+              >
+                <span>🔍</span>
+                {isCheckingSimilarity ? 'Memeriksa...' : 'Cek Kemiripan'}
+              </button>
             </div>
-          )}
 
-          {/* Kartu Peringatan Pakaian Serupa Ditemukan */}
-          {similarMatches.length > 0 && !isCheckingSimilarity && (
-            <div className="w-full bg-amber-50 border border-amber-300 rounded-lg p-3 text-xs">
-              <div className="flex items-center justify-between text-amber-900 font-bold mb-2">
-                <span className="flex items-center gap-1.5">
-                  <span>⚠️</span> Ditemukan {similarMatches.length} Pakaian Serupa di Lemari:
-                </span>
-                <span className="text-[10px] text-amber-700 font-normal">Cek agar tidak dobel</span>
+            {/* Status Pengecekan Kemiripan */}
+            {isCheckingSimilarity && (
+              <div className="mt-2.5 bg-blue-50 border border-blue-200 text-blue-700 p-2 rounded text-xs flex items-center gap-2 animate-pulse">
+                <svg className="animate-spin h-3.5 w-3.5 text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                </svg>
+                <span>Gemini AI sedang membandingkan dengan isi lemarimu...</span>
               </div>
-              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                {similarMatches.map((match) => (
-                  <div key={match.id} className="flex items-center justify-between gap-2.5 p-2 bg-white rounded border border-amber-200 shadow-2xs">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <SecureImage
-                        storagePath={match.storagePath}
-                        src={match.imageUrl}
-                        alt={match.name}
-                        className="w-10 h-10 rounded object-cover border shrink-0 bg-gray-50"
-                      />
-                      <div className="truncate">
-                        <p className="font-semibold text-gray-800 text-xs truncate">{match.name}</p>
-                        <p className="text-[10px] text-gray-500 truncate">{match.category} • {match.label}</p>
-                        <p className="text-[10px] text-amber-700 italic truncate">{match.reason}</p>
+            )}
+
+            {/* Umpan balik jika tidak ada yang mirip / feedback info */}
+            {similarityFeedback && !isCheckingSimilarity && (
+              <div className="mt-2.5 p-2 bg-white rounded border border-gray-200 text-xs text-gray-600 flex items-center justify-between">
+                <span>{similarityFeedback}</span>
+                <button
+                  type="button"
+                  onClick={() => setSimilarityFeedback('')}
+                  className="text-gray-400 hover:text-gray-600 text-xs font-bold ml-2 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {/* Kartu Peringatan Pakaian Serupa Ditemukan */}
+            {similarMatches.length > 0 && !isCheckingSimilarity && (
+              <div className="mt-2.5 bg-amber-50 border border-amber-300 rounded-lg p-2.5 text-xs">
+                <div className="flex items-center justify-between text-amber-900 font-bold mb-2">
+                  <span className="flex items-center gap-1.5">
+                    <span>⚠️</span> Ditemukan {similarMatches.length} Pakaian Serupa di Lemari:
+                  </span>
+                  <span className="text-[10px] text-amber-700 font-normal">Cek agar tidak dobel</span>
+                </div>
+                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                  {similarMatches.map((match) => (
+                    <div key={match.id} className="flex items-center justify-between gap-2.5 p-2 bg-white rounded border border-amber-200 shadow-2xs">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <SecureImage
+                          storagePath={match.storagePath}
+                          src={match.imageUrl}
+                          alt={match.name}
+                          className="w-10 h-10 rounded object-cover border shrink-0 bg-gray-50"
+                        />
+                        <div className="truncate">
+                          <p className="font-semibold text-gray-800 text-xs truncate">{match.name}</p>
+                          <p className="text-[10px] text-gray-500 truncate">{match.category} • {match.label}</p>
+                          <p className="text-[10px] text-amber-700 italic truncate">{match.reason}</p>
+                        </div>
                       </div>
+                      <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-900 shrink-0 border border-amber-300">
+                        {match.similarityPercentage}% Mirip
+                      </span>
                     </div>
-                    <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-900 shrink-0 border border-amber-300">
-                      {match.similarityPercentage}% Mirip
-                    </span>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
           <div>
             <label className="block text-xs font-semibold text-gray-600 mb-1">Nama Pakaian</label>

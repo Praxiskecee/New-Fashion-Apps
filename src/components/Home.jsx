@@ -7,43 +7,45 @@ const Home = ({ user, items, loading, onNavigate, onEdit, onDelete }) => {
   const [previewItem, setPreviewItem] = useState(null);
   const [similarItems, setSimilarItems] = useState([]);
   const [isFindingSimilar, setIsFindingSimilar] = useState(false);
+  const [hasSearchedSimilar, setHasSearchedSimilar] = useState(false);
+  const [similarityFeedback, setSimilarityFeedback] = useState('');
 
+  // Reset status kemiripan saat item yang dipratinjau ditutup atau diganti
   useEffect(() => {
-    if (!previewItem) {
-      setSimilarItems([]);
-      setIsFindingSimilar(false);
-      return;
-    }
+    setSimilarItems([]);
+    setIsFindingSimilar(false);
+    setHasSearchedSimilar(false);
+    setSimilarityFeedback('');
+  }, [previewItem]);
 
+  const handleFindSimilar = async () => {
+    if (!previewItem) return;
     const candidateItems = (items || []).filter(item => item.id !== previewItem.id);
     if (candidateItems.length === 0) {
-      setSimilarItems([]);
-      setIsFindingSimilar(false);
+      setSimilarityFeedback('Belum ada pakaian lain di lemari untuk dibandingkan.');
+      setHasSearchedSimilar(true);
       return;
     }
 
-    let isMounted = true;
     setIsFindingSimilar(true);
     setSimilarItems([]);
+    setSimilarityFeedback('');
+    setHasSearchedSimilar(true);
 
-    findSimilarClothing(previewItem, candidateItems)
-      .then((raw) => {
-        if (!isMounted) return;
-        const matches = parseAndValidateSimilarItemsResponse(raw, candidateItems);
-        setSimilarItems(matches);
-      })
-      .catch((err) => {
-        console.warn('Gagal mencari kemiripan pakaian:', err);
-        if (isMounted) setSimilarItems([]);
-      })
-      .finally(() => {
-        if (isMounted) setIsFindingSimilar(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [previewItem, items]);
+    try {
+      const raw = await findSimilarClothing(previewItem, candidateItems);
+      const matches = parseAndValidateSimilarItemsResponse(raw, candidateItems);
+      setSimilarItems(matches);
+      if (matches.length === 0) {
+        setSimilarityFeedback('Tidak ditemukan pakaian lain yang mirip (pakaian ini unik!).');
+      }
+    } catch (err) {
+      console.warn('Gagal mencari kemiripan pakaian:', err);
+      setSimilarityFeedback('Gagal mencari kemiripan: ' + (err.message || 'Coba lagi.'));
+    } finally {
+      setIsFindingSimilar(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gray-100 p-4 flex justify-center">
@@ -202,20 +204,24 @@ const Home = ({ user, items, loading, onNavigate, onEdit, onDelete }) => {
                   <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
                     <span>✨</span> Pakaian yang Mirip di Lemari
                   </h4>
-                  {isFindingSimilar && (
-                    <span className="text-[11px] text-blue-600 flex items-center gap-1 font-medium animate-pulse">
-                      <svg className="animate-spin h-3 w-3 text-blue-600" viewBox="0 0 24 24" fill="none">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                      </svg>
-                      Mencari kemiripan...
-                    </span>
-                  )}
+                  <button
+                    type="button"
+                    onClick={handleFindSimilar}
+                    disabled={isFindingSimilar}
+                    className="px-2.5 py-1 text-xs font-medium text-blue-700 bg-blue-100 hover:bg-blue-200 border border-blue-300 rounded-md transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1 shrink-0"
+                  >
+                    <span>🔍</span>
+                    {isFindingSimilar ? 'Mencari...' : (hasSearchedSimilar ? 'Cari Ulang' : 'Cari yang Mirip')}
+                  </button>
                 </div>
 
                 {isFindingSimilar ? (
-                  <div className="p-4 bg-white rounded-lg border border-gray-200 text-center text-xs text-gray-500 animate-pulse">
-                    Gemini AI sedang memindai pakaian serupa di lemarimu...
+                  <div className="p-4 bg-white rounded-lg border border-gray-200 text-center text-xs text-blue-600 animate-pulse flex items-center justify-center gap-2">
+                    <svg className="animate-spin h-3.5 w-3.5 text-blue-600" viewBox="0 0 24 24" fill="none">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                    </svg>
+                    <span>Gemini AI sedang memindai pakaian serupa di lemarimu...</span>
                   </div>
                 ) : similarItems.length > 0 ? (
                   <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
@@ -243,11 +249,13 @@ const Home = ({ user, items, loading, onNavigate, onEdit, onDelete }) => {
                       </div>
                     ))}
                   </div>
+                ) : hasSearchedSimilar ? (
+                  <div className="p-3 bg-white rounded-lg border border-gray-200 text-center text-xs text-gray-500">
+                    {similarityFeedback || 'Tidak ditemukan pakaian lain yang mirip (pakaian ini unik!).'}
+                  </div>
                 ) : (
-                  <div className="p-3 bg-white rounded-lg border border-gray-200 text-center text-xs text-gray-400">
-                    {(items || []).filter(it => it.id !== previewItem?.id).length === 0
-                      ? 'Belum ada pakaian lain di lemari untuk dibandingkan.'
-                      : 'Tidak ditemukan pakaian lain yang mirip (pakaian ini unik!).'}
+                  <div className="p-3 bg-white rounded-lg border border-dashed border-gray-300 text-center text-xs text-gray-500">
+                    Klik tombol <span className="font-semibold text-blue-700">"Cari yang Mirip"</span> di atas untuk mengecek pakaian serupa di lemari.
                   </div>
                 )}
               </div>
