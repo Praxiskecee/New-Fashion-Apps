@@ -110,6 +110,30 @@ function App() {
     }
   };
 
+  const handleSaveBatchItems = async (itemsList) => {
+    try {
+      for (const item of itemsList) {
+        const itemData = {
+          userId: user.uid,
+          name: item.name,
+          category: item.category,
+          label: item.label,
+          storagePath: item.storagePath || '',
+          imageUrl: item.imageUrl || '',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        const newItemRef = push(dbRef(db, 'wardrobe'));
+        await set(newItemRef, itemData);
+      }
+      await fetchItems(user.uid);
+      setCurrentView('home');
+    } catch (error) {
+      console.error('Gagal menyimpan batch:', error);
+      throw error;
+    }
+  };
+
   const handleDeleteItem = async (id, promptConfirm = true) => {
     if (promptConfirm) {
       const isConfirm = window.confirm("Are You Sure Want to Delete This Item?");
@@ -178,6 +202,7 @@ function App() {
             <ItemForm 
               initialData={editingItem}
               onSave={handleSaveItem}
+              onSaveBatch={handleSaveBatchItems}
               onCancel={() => handleNavigate('home')}
               user={user}
               existingItems={items}
