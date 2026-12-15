@@ -71,17 +71,22 @@ export default function Auth() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-lg shadow-md p-8">
-        <h2 className="text-2xl font-bold text-center mb-2">
+    <div className="min-h-screen bg-linear-to-br from-emerald-50 via-green-50/70 to-teal-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white/95 rounded-2xl shadow-sm border border-emerald-100 p-8">
+        <div className="flex justify-center mb-3">
+          <div className="w-11 h-11 rounded-2xl bg-emerald-500 text-white flex items-center justify-center text-xl shadow-xs">
+            🌿
+          </div>
+        </div>
+        <h2 className="text-2xl font-bold text-center text-gray-800 mb-1">
           {isForgotPassword ? 'Reset Password' : (isLogin ? 'Welcome Back' : 'Create Account')}
         </h2>
-        <p className="text-center text-gray-500 mb-6 text-sm">
-          {isForgotPassword ? 'Enter your email to receive a reset link' : (isLogin ? 'Log in to your account to continue' : 'Sign up to get started')}
+        <p className="text-center text-emerald-700 mb-6 text-sm">
+          {isForgotPassword ? 'Enter your email to receive a reset link' : (isLogin ? 'Log in to your Lemari Pintar account' : 'Sign up to organize your wardrobe')}
         </p>
 
-        {error && <div className="bg-red-100 text-red-700 p-3 rounded mb-4 text-sm text-center">{error}</div>}
-        {resetMessage && <div className="bg-green-100 text-green-700 p-3 rounded mb-4 text-sm text-center">{resetMessage}</div>}
+        {error && <div className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-xl mb-4 text-sm text-center">{error}</div>}
+        {resetMessage && <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 p-3 rounded-xl mb-4 text-sm text-center">{resetMessage}</div>}
 
         {isForgotPassword ? (
           <form onSubmit={handleResetPassword} className="space-y-4">
@@ -93,15 +98,15 @@ export default function Auth() {
                 onChange={(e) => setEmail(e.target.value)} 
                 required 
                 placeholder="User@gmail.com"
-                className="p-3 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-black"
+                className="p-3 border border-emerald-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-emerald-400"
               />
             </div>
-            <button type="submit" className="w-full bg-black text-white p-3 rounded font-medium hover:bg-gray-800 disabled:opacity-50 mt-2" disabled={loading}>
+            <button type="submit" className="w-full bg-emerald-500 text-white p-3 rounded-xl font-semibold hover:bg-emerald-600 disabled:opacity-50 mt-2 transition cursor-pointer shadow-2xs" disabled={loading}>
               {loading ? 'Processing...' : 'Send Reset Link'}
             </button>
             <p className="text-center mt-4 text-sm text-gray-600">
               Remember your password?{' '}
-              <button type="button" className="text-blue-600 hover:underline font-medium" onClick={() => setIsForgotPassword(false)}>
+              <button type="button" className="text-emerald-600 hover:underline font-semibold cursor-pointer" onClick={() => setIsForgotPassword(false)}>
                 Log In
               </button>
             </p>
@@ -118,7 +123,7 @@ export default function Auth() {
                     onChange={(e) => setName(e.target.value)} 
                     required 
                     placeholder="Contoh : Ghathfan Ardana"
-                    className="p-3 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-black"
+                    className="p-3 border border-emerald-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-emerald-400"
                   />
                 </div>
               )}
@@ -130,7 +135,7 @@ export default function Auth() {
                   onChange={(e) => setEmail(e.target.value)} 
                   required 
                   placeholder="User@gmail.com"
-                  className="p-3 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-black"
+                  className="p-3 border border-emerald-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-emerald-400"
                 />
               </div>
               <div className="flex flex-col gap-1">
@@ -142,30 +147,30 @@ export default function Auth() {
                   required 
                   placeholder="********"
                   minLength="6"
-                  className="p-3 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-black"
+                  className="p-3 border border-emerald-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-emerald-400"
                 />
               </div>
               
               {isLogin && (
                 <div className="flex justify-end">
-                  <button type="button" className="text-sm text-blue-600 hover:underline" onClick={() => setIsForgotPassword(true)}>
+                  <button type="button" className="text-sm text-emerald-600 hover:underline font-medium cursor-pointer" onClick={() => setIsForgotPassword(true)}>
                     Forgot Password?
                   </button>
                 </div>
               )}
 
-              <button type="submit" className="w-full bg-black text-white p-3 rounded font-medium hover:bg-gray-800 disabled:opacity-50 mt-2" disabled={loading}>
+              <button type="submit" className="w-full bg-emerald-500 text-white p-3 rounded-xl font-semibold hover:bg-emerald-600 disabled:opacity-50 mt-2 transition cursor-pointer shadow-2xs" disabled={loading}>
                 {loading ? 'Processing...' : (isLogin ? 'Log In' : 'Sign Up')}
               </button>
             </form>
 
             <div className="flex items-center my-6">
-              <div className="flex-1 border-t border-gray-300"></div>
+              <div className="flex-1 border-t border-emerald-100"></div>
               <span className="px-3 text-gray-400 text-sm">OR</span>
-              <div className="flex-1 border-t border-gray-300"></div>
+              <div className="flex-1 border-t border-emerald-100"></div>
             </div>
 
-            <button onClick={handleGoogleLogin} className="w-full flex items-center justify-center gap-3 border border-gray-300 p-3 rounded hover:bg-gray-50 text-gray-700 font-medium">
+            <button onClick={handleGoogleLogin} className="w-full flex items-center justify-center gap-3 border border-emerald-200 p-3 rounded-xl hover:bg-emerald-50 text-gray-700 font-medium transition cursor-pointer">
               <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
                 <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
@@ -177,7 +182,7 @@ export default function Auth() {
 
             <p className="text-center mt-6 text-sm text-gray-600">
               {isLogin ? "Don't have an account? " : "Already have an account? "}
-              <button type="button" className="text-blue-600 hover:underline font-medium" onClick={() => setIsLogin(!isLogin)}>
+              <button type="button" className="text-emerald-600 hover:underline font-semibold cursor-pointer" onClick={() => setIsLogin(!isLogin)}>
                 {isLogin ? 'Sign up' : 'Log in'}
               </button>
             </p>

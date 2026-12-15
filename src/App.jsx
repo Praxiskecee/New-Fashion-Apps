@@ -6,6 +6,7 @@ import { auth, db, storage } from './firebase';
 
 import Auth from './components/Auth';
 import Home from './components/Home';
+import Wardrobe from './components/Wardrobe';
 import Profile from './components/Profile';
 import ItemForm from './components/ItemForm';
 
@@ -18,6 +19,8 @@ function App() {
   const [authLoading, setAuthLoading] = useState(true);
 
   const [currentView, setCurrentView] = useState('home'); 
+  const [previousView, setPreviousView] = useState('home');
+  const [wardrobeCategory, setWardrobeCategory] = useState('Semua');
   const [items, setItems] = useState([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
@@ -104,7 +107,8 @@ function App() {
       }
 
       await fetchItems(user.uid);
-      setCurrentView('home');
+      setWardrobeCategory('Semua');
+      setCurrentView('wardrobe');
     } catch (error) {
       throw error;
     }
@@ -127,7 +131,8 @@ function App() {
         await set(newItemRef, itemData);
       }
       await fetchItems(user.uid);
-      setCurrentView('home');
+      setWardrobeCategory('Semua');
+      setCurrentView('wardrobe');
     } catch (error) {
       console.error('Gagal menyimpan batch:', error);
       throw error;
@@ -162,16 +167,31 @@ function App() {
 
   const handleNavigate = (view) => {
     if (view === 'form') setEditingItem(null);
+    if (view === 'wardrobe') setWardrobeCategory('Semua');
+    if (currentView === 'home' || currentView === 'wardrobe') {
+      setPreviousView(currentView);
+    }
     setCurrentView(view);
+  };
+
+  const handleOpenWardrobeCategory = (categoryName) => {
+    setWardrobeCategory(categoryName || 'Semua');
+    setPreviousView('home');
+    setCurrentView('wardrobe');
   };
 
   const handleEdit = (item) => {
     setEditingItem(item);
+    setPreviousView(currentView === 'wardrobe' ? 'wardrobe' : 'home');
     setCurrentView('form');
   };
 
   if (authLoading) {
-    return <div className="min-h-screen flex items-center justify-center">Memuat...</div>;
+    return (
+      <div className="min-h-screen bg-linear-to-br from-emerald-50 via-green-50/70 to-teal-50 flex items-center justify-center text-emerald-700 font-medium">
+        Memuat...
+      </div>
+    );
   }
 
   return (
@@ -186,14 +206,24 @@ function App() {
               items={items} 
               loading={dataLoading}
               onNavigate={handleNavigate}
+              onOpenWardrobeCategory={handleOpenWardrobeCategory}
+            />
+          )}
+          {currentView === 'wardrobe' && (
+            <Wardrobe 
+              user={user} 
+              items={items} 
+              loading={dataLoading}
+              onNavigate={handleNavigate}
               onEdit={handleEdit}
               onDelete={handleDeleteItem}
+              initialCategory={wardrobeCategory}
             />
           )}
           {currentView === 'profile' && (
             <Profile 
               user={user} 
-              onNavigate={handleNavigate}
+              onNavigate={() => handleNavigate(previousView)}
               onLogout={handleLogout}
               onRemoveAccount={handleRemoveAccount}
             />
@@ -203,7 +233,7 @@ function App() {
               initialData={editingItem}
               onSave={handleSaveItem}
               onSaveBatch={handleSaveBatchItems}
-              onCancel={() => handleNavigate('home')}
+              onCancel={() => handleNavigate(previousView)}
               user={user}
               existingItems={items}
             />

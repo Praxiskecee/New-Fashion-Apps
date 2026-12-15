@@ -351,23 +351,23 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
-      <div className={`w-full ${uploadMode === 'batch' ? 'max-w-3xl' : 'max-w-md'} bg-white rounded-xl shadow-md flex flex-col p-6 sm:p-8 items-center transition-all`}>
+    <div className="min-h-screen bg-linear-to-br from-emerald-50 via-green-50/70 to-teal-50 flex items-center justify-center p-4">
+      <div className={`w-full ${uploadMode === 'batch' ? 'max-w-3xl' : 'max-w-md'} bg-white/95 rounded-2xl shadow-sm border border-emerald-100 flex flex-col p-6 sm:p-8 items-center transition-all`}>
         
         {/* Back Button */}
         <div className="w-full flex justify-start mb-3">
           <button 
-            className="text-gray-500 hover:text-gray-700 text-sm font-medium flex items-center gap-1 cursor-pointer"
+            className="text-emerald-700 hover:text-emerald-800 text-sm font-medium flex items-center gap-1 cursor-pointer"
             onClick={onCancel}
             type="button"
           >
-            &larr; Kembali ke Lemari
+            &larr; Kembali
           </button>
         </div>
 
         {/* Mode Selector Tab (Hanya tampil saat mode tambah, bukan edit) */}
         {!initialData && (
-          <div className="w-full flex rounded-lg bg-gray-100 p-1 mb-5 border border-gray-200">
+          <div className="w-full flex rounded-xl bg-emerald-50/80 p-1 mb-5 border border-emerald-100">
             <button
               type="button"
               onClick={() => setUploadMode('single')}
@@ -579,7 +579,7 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
                 type="button" 
                 onClick={handleSaveBatchSubmit}
                 disabled={isBatchSaving || isBatchAnalyzing}
-                className="w-full p-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors mt-2 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
+                className="w-full p-3 bg-emerald-500 text-white font-semibold rounded-xl hover:bg-emerald-600 transition-colors mt-2 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 shadow-2xs"
               >
                 <span>💾</span>
                 {isBatchSaving 
@@ -827,7 +827,7 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
               <button 
                 type="submit" 
                 disabled={isUploading || isAiLoading}
-                className="w-full p-3 bg-gray-900 text-white font-medium rounded hover:bg-gray-800 transition-colors mt-4 disabled:opacity-50 cursor-pointer text-sm"
+                className="w-full p-3 bg-emerald-500 text-white font-semibold rounded-xl hover:bg-emerald-600 transition-colors mt-4 disabled:opacity-50 cursor-pointer text-sm shadow-2xs"
               >
                 {isUploading ? 'Menyimpan...' : (initialData ? 'Perbarui Pakaian' : 'Simpan Pakaian')}
               </button>
