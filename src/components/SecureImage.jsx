@@ -16,7 +16,16 @@ export const extractStoragePath = (url) => {
   }
 };
 
-const SecureImage = ({ storagePath, src, alt = 'Pakaian', className = '', imgClassName = '', onClick = null }) => {
+const SecureImage = ({
+  storagePath,
+  src,
+  alt = 'Pakaian',
+  className = '',
+  imgClassName = '',
+  fit = 'cover',
+  adaptive = false,
+  onClick = null
+}) => {
   const [resolvedUrl, setResolvedUrl] = useState(src || null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -82,7 +91,7 @@ const SecureImage = ({ storagePath, src, alt = 'Pakaian', className = '', imgCla
 
   return (
     <div 
-      className={`relative overflow-hidden select-none inline-flex items-center justify-center bg-gray-100 ${onClick ? 'cursor-pointer hover:opacity-90 transition-opacity' : ''} ${className}`}
+      className={`relative overflow-hidden select-none inline-flex items-center justify-center bg-gray-100 ${adaptive && loading && !error ? 'min-w-40 min-h-40' : ''} ${onClick ? 'cursor-pointer hover:opacity-90 transition-opacity' : ''} ${className}`}
       onContextMenu={blockInteraction}
       onClick={handleClick}
     >
@@ -93,7 +102,7 @@ const SecureImage = ({ storagePath, src, alt = 'Pakaian', className = '', imgCla
       )}
 
       {error ? (
-        <div className="w-full h-full flex flex-col items-center justify-center bg-gray-100 text-gray-400 p-1 text-center text-[10px]">
+        <div className={`flex flex-col items-center justify-center bg-gray-100 text-gray-400 p-2 text-center text-[10px] ${adaptive ? 'min-w-40 min-h-40' : 'w-full h-full'}`}>
           <span>Gagal memuat</span>
         </div>
       ) : (
@@ -110,7 +119,7 @@ const SecureImage = ({ storagePath, src, alt = 'Pakaian', className = '', imgCla
                 setLoading(false);
                 setError(true);
               }}
-              className={`w-full h-full object-cover pointer-events-none select-none ${imgClassName}`}
+              className={`${adaptive ? 'w-auto h-auto max-w-full' : 'w-full h-full'} ${fit === 'contain' ? 'object-contain' : 'object-cover'} pointer-events-none select-none ${imgClassName}`}
               style={{
                 WebkitTouchCallout: 'none',
                 WebkitUserSelect: 'none',

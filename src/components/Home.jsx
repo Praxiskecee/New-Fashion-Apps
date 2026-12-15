@@ -85,7 +85,7 @@ const Home = ({ user, items, loading, onNavigate, onEdit, onDelete }) => {
 
         {/* Data List */}
         <div className="flex-1 border border-gray-300 rounded-lg overflow-hidden flex flex-col bg-white">
-          <div className="overflow-y-auto p-4 space-y-3 min-h-[360px] max-h-[65vh]">
+          <div className="overflow-y-auto p-4 space-y-3 min-h-90 max-h-[65vh]">
             {loading ? (
               <p className="text-center text-gray-500 mt-10">Memuat data...</p>
             ) : items.length === 0 ? (
@@ -186,15 +186,17 @@ const Home = ({ user, items, loading, onNavigate, onEdit, onDelete }) => {
             {/* Modal Image Body with Security Protection */}
             <div className="overflow-y-auto max-h-[75vh] flex flex-col">
               <div 
-                className="p-4 bg-gray-100 flex items-center justify-center min-h-[260px] max-h-[45vh] overflow-hidden select-none shrink-0"
+                className="p-4 bg-gray-100 flex items-center justify-center select-none shrink-0"
                 onContextMenu={(e) => e.preventDefault()}
               >
                 <SecureImage 
                   storagePath={previewItem.storagePath}
                   src={previewItem.imageUrl}
                   alt={previewItem.name}
-                  className="w-full h-72 rounded-lg shadow-inner bg-white"
-                  imgClassName="w-full h-full object-contain"
+                  adaptive
+                  fit="contain"
+                  className="max-w-full rounded-lg shadow-sm bg-white border border-gray-200"
+                  imgClassName="max-h-[55vh]"
                 />
               </div>
 
