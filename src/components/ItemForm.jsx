@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../firebase';
 import SecureImage, { extractStoragePath } from './SecureImage';
+import CameraModal from './CameraModal';
 import { callGeminiVision, findSimilarClothing } from '../services/geminiService';
 import { parseAndValidateClothingAiResponse, parseAndValidateSimilarItemsResponse } from '../utils/aiResponseParser';
 
@@ -42,6 +43,9 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
   const [isBatchSaving, setIsBatchSaving] = useState(false);
   const [batchSavingProgress, setBatchSavingProgress] = useState({ current: 0, total: 0 });
   const [batchError, setBatchError] = useState('');
+
+  // --- State Modal Kamera ---
+  const [cameraModalMode, setCameraModalMode] = useState(null); // null | 'single' | 'batch'
 
   useEffect(() => {
     if (file) {
@@ -154,6 +158,18 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
     handleAnalyzeWithAi(selectedFile);
   };
 
+  const handleCameraCaptureSingle = (capturedFile) => {
+    setCameraModalMode(null);
+    if (!capturedFile) return;
+    setError('');
+    setAiError('');
+    setAiMessage('');
+    setSimilarMatches([]);
+    setSimilarityFeedback('');
+    setFile(capturedFile);
+    handleAnalyzeWithAi(capturedFile);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const cleanName = name.trim();
@@ -198,12 +214,12 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
   // ==========================================
   // HANDLERS MODE BANYAK FOTO (BATCH)
   // ==========================================
-  const handleBatchFilesChange = async (e) => {
+  const processBatchFiles = async (selectedFiles, append = false) => {
     setBatchError('');
-    const selectedFiles = Array.from(e.target.files || []);
-    if (selectedFiles.length === 0) return;
+    if (!selectedFiles || selectedFiles.length === 0) return;
 
-    if (selectedFiles.length > 10) {
+    const currentCount = append ? batchItems.length : 0;
+    if (currentCount + selectedFiles.length > 10) {
       setBatchError('Maksimal 10 foto sekaligus untuk menjaga kestabilan sistem.');
       return;
     }
@@ -233,24 +249,29 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
       });
     }
 
-    setBatchItems(newItems);
+    if (append) {
+      setBatchItems((prev) => [...prev, ...newItems]);
+    } else {
+      setBatchItems(newItems);
+    }
 
-    // Jalankan analisis Gemini AI untuk tiap foto satu demi satu
+    // Jalankan analisis Gemini AI untuk tiap foto baru satu demi satu
     setIsBatchAnalyzing(true);
     setBatchAnalysisProgress({ current: 0, total: newItems.length });
 
     for (let i = 0; i < newItems.length; i++) {
+      const targetId = newItems[i].id;
       setBatchAnalysisProgress({ current: i + 1, total: newItems.length });
       setBatchItems((prev) =>
-        prev.map((it, idx) => (idx === i ? { ...it, status: 'analyzing' } : it))
+        prev.map((it) => (it.id === targetId ? { ...it, status: 'analyzing' } : it))
       );
 
       try {
         const rawAi = await callGeminiVision(newItems[i].file);
         const parsed = parseAndValidateClothingAiResponse(rawAi);
         setBatchItems((prev) =>
-          prev.map((it, idx) =>
-            idx === i
+          prev.map((it) =>
+            it.id === targetId
               ? {
                   ...it,
                   name: parsed.name,
@@ -264,8 +285,8 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
       } catch (err) {
         console.warn(`Gagal AI untuk foto ${newItems[i].file.name}:`, err);
         setBatchItems((prev) =>
-          prev.map((it, idx) =>
-            idx === i
+          prev.map((it) =>
+            it.id === targetId
               ? {
                   ...it,
                   status: 'error',
@@ -278,6 +299,16 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
     }
 
     setIsBatchAnalyzing(false);
+  };
+
+  const handleBatchFilesChange = async (e) => {
+    const selectedFiles = Array.from(e.target.files || []);
+    await processBatchFiles(selectedFiles, false);
+  };
+
+  const handleCameraCaptureBatch = async (capturedFiles) => {
+    setCameraModalMode(null);
+    await processBatchFiles(capturedFiles, batchItems.length > 0);
   };
 
   const handleUpdateBatchItem = (id, field, value) => {
@@ -416,31 +447,50 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
               </div>
             )}
 
-            {/* Input File Multiple */}
-            <div className="w-full border-2 border-dashed border-gray-300 hover:border-blue-400 p-6 rounded-xl bg-gray-50 text-center transition-colors">
-              <input 
-                type="file" 
-                multiple
-                accept="image/jpeg, image/png, image/jpg"
-                onChange={handleBatchFilesChange}
-                disabled={isBatchAnalyzing || isBatchSaving}
-                id="batch-file-input"
-                className="hidden"
-              />
-              <label 
-                htmlFor="batch-file-input"
-                className="cursor-pointer flex flex-col items-center justify-center"
+            {/* Input File Multiple & Tombol Kamera Batch */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="border-2 border-dashed border-emerald-200 hover:border-emerald-400 p-5 rounded-xl bg-emerald-50/30 text-center transition-colors flex flex-col items-center justify-center">
+                <input 
+                  type="file" 
+                  multiple
+                  accept="image/jpeg, image/png, image/jpg"
+                  onChange={handleBatchFilesChange}
+                  disabled={isBatchAnalyzing || isBatchSaving}
+                  id="batch-file-input"
+                  className="hidden"
+                />
+                <label 
+                  htmlFor="batch-file-input"
+                  className="cursor-pointer flex flex-col items-center justify-center"
+                >
+                  <div className="w-11 h-11 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center text-xl mb-2">
+                    🖼️
+                  </div>
+                  <p className="text-xs sm:text-sm font-semibold text-gray-800">
+                    {batchItems.length > 0 ? 'Pilih Ulang dari Galeri' : 'Pilih Banyak Foto (Galeri)'}
+                  </p>
+                  <p className="text-[11px] text-gray-500 mt-1">
+                    Maksimal 10 foto (.jpg, .png)
+                  </p>
+                </label>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setCameraModalMode('batch')}
+                disabled={isBatchAnalyzing || isBatchSaving || batchItems.length >= 10}
+                className="border-2 border-dashed border-emerald-300 hover:border-emerald-500 p-5 rounded-xl bg-emerald-50/60 hover:bg-emerald-50 text-center transition-colors flex flex-col items-center justify-center cursor-pointer disabled:opacity-50"
               >
-                <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center text-2xl mb-2">
-                  📸
+                <div className="w-11 h-11 bg-emerald-500 text-white rounded-full flex items-center justify-center text-xl mb-2 shadow-2xs">
+                  📷
                 </div>
-                <p className="text-sm font-semibold text-gray-800">
-                  {batchItems.length > 0 ? 'Pilih Ulang Foto Pakaian' : 'Klik untuk Memilih Banyak Foto Pakaian'}
+                <p className="text-xs sm:text-sm font-semibold text-emerald-900">
+                  {batchItems.length > 0 ? 'Tambah Foto via Kamera' : 'Foto Banyak via Kamera'}
                 </p>
-                <p className="text-xs text-gray-500 mt-1">
-                  Mendukung .jpg, .png (Maksimal 10 foto, masing-masing max 2MB)
+                <p className="text-[11px] text-emerald-700 mt-1">
+                  Jepret pakaian satu per satu (sisa {Math.max(0, 10 - batchItems.length)} slot)
                 </p>
-              </label>
+              </button>
             </div>
 
             {/* Banner Status Analisis AI Batch */}
@@ -647,18 +697,34 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
 
             <form onSubmit={handleSubmit} className="w-full space-y-4">
               
-              {/* Upload File Input Terlebih Dahulu */}
-              <div className="w-full border border-gray-300 p-3 rounded bg-gray-50">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Upload Foto Pakaian (Maksimal 2MB)</label>
-                <p className="text-xs text-gray-500 mb-2">Foto otomatis dideteksi oleh Gemini AI untuk mengisi nama, kategori, dan label.</p>
+              {/* Upload File Input & Kamera Satuan */}
+              <div className="w-full border border-emerald-200 p-3.5 rounded-xl bg-emerald-50/40">
+                <label className="block text-sm font-medium text-gray-800 mb-1">Foto Pakaian (Maksimal 2MB)</label>
+                <p className="text-xs text-gray-500 mb-3">Pilih dari galeri atau ambil 1 foto langsung dengan kamera perangkat.</p>
                 
-                <input 
-                  type="file" 
-                  accept="image/jpeg, image/png, image/jpg"
-                  onChange={handleFileChange}
-                  disabled={isAiLoading || isUploading}
-                  className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-gray-200 file:text-gray-700 hover:file:bg-gray-300 disabled:opacity-50"
-                />
+                <div className="grid grid-cols-2 gap-2.5">
+                  <label className={`px-3 py-2.5 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap ${isAiLoading || isUploading ? 'opacity-50 pointer-events-none' : 'cursor-pointer'}`}>
+                    <span>🖼️</span>
+                    <span>Pilih Galeri</span>
+                    <input 
+                      type="file" 
+                      accept="image/jpeg, image/png, image/jpg"
+                      onChange={handleFileChange}
+                      disabled={isAiLoading || isUploading}
+                      className="hidden"
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => setCameraModalMode('single')}
+                    disabled={isAiLoading || isUploading}
+                    className="px-3 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-semibold transition cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap"
+                  >
+                    <span>📷</span>
+                    <span>Buka Kamera</span>
+                  </button>
+                </div>
                 
                 {/* Pratinjau Gambar Aman */}
                 {previewUrl ? (
@@ -836,6 +902,16 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
         )}
 
       </div>
+
+      {/* Modal Kamera Perangkat */}
+      <CameraModal
+        isOpen={Boolean(cameraModalMode)}
+        mode={cameraModalMode || 'single'}
+        maxPhotos={cameraModalMode === 'batch' ? Math.max(1, 10 - batchItems.length) : 1}
+        onCaptureSingle={handleCameraCaptureSingle}
+        onCaptureBatch={handleCameraCaptureBatch}
+        onClose={() => setCameraModalMode(null)}
+      />
     </div>
   );
 };
