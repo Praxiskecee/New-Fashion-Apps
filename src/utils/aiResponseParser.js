@@ -3,6 +3,7 @@ import {
   VALID_SUB_KATEGORI,
   VALID_WARNA,
   VALID_MOTIF,
+  VALID_GAYA,
   VALID_PANJANG_LENGAN,
   mapKategoriToUiCategory,
 } from './similarityCalculator';
@@ -59,6 +60,7 @@ export const parseAndValidateClothingAiResponse = (rawResponse) => {
     warna_dominan: normalizeEnum(parsed.warna_dominan, VALID_WARNA, 'putih'),
     warna_sekunder: normalizeEnum(parsed.warna_sekunder, ['tidak_ada', ...VALID_WARNA], 'tidak_ada'),
     motif: normalizeEnum(parsed.motif, VALID_MOTIF, 'polos'),
+    gaya: normalizeEnum(parsed.gaya || parsed.style, VALID_GAYA, 'kasual'),
     panjang_lengan: normalizeEnum(parsed.panjang_lengan, VALID_PANJANG_LENGAN, 'tidak_berlaku'),
   };
 

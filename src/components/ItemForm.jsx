@@ -3,9 +3,8 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../firebase';
 import SecureImage, { extractStoragePath } from './SecureImage';
 import CameraModal from './CameraModal';
-import { callGeminiVision } from '../services/geminiService';
+import { callGeminiVision, getImageEmbedding, findSimilarItemsWithVision } from '../services/geminiService';
 import { parseAndValidateClothingAiResponse } from '../utils/aiResponseParser';
-import { findSimilarItemsByFormula } from '../utils/similarityCalculator';
 
 const sanitizeFileName = (fileName) => {
   const extension = fileName.split('.').pop();
@@ -23,6 +22,7 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
   const [category, setCategory] = useState(initialData?.category || '');
   const [label, setLabel] = useState(initialData?.label || '');
   const [aiAttributes, setAiAttributes] = useState(initialData?.aiAttributes || null);
+  const [imageEmbedding, setImageEmbedding] = useState(initialData?.imageEmbedding || null);
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [error, setError] = useState('');
@@ -82,13 +82,17 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
     setSimilarityFeedback('');
 
     try {
-      const rawAiText = await callGeminiVision(fileToScan);
+      const [rawAiText, embeddingVec] = await Promise.all([
+        callGeminiVision(fileToScan),
+        getImageEmbedding(fileToScan),
+      ]);
       const result = parseAndValidateClothingAiResponse(rawAiText);
 
       setName(result.name);
       setCategory(result.category);
       setLabel(result.label);
       setAiAttributes(result.aiAttributes || null);
+      setImageEmbedding(embeddingVec || null);
       setAiMessage('✨ Berhasil diisi otomatis oleh AI! Anda tetap dapat meninjau dan mengedit nilainya.');
     } catch (err) {
       console.warn('Gagal analisis AI:', err);
@@ -98,7 +102,7 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
     }
   };
 
-  const handleCheckSimilarity = () => {
+  const handleCheckSimilarity = async () => {
     const candidateList = (existingItems || []).filter(item => item.id !== initialData?.id);
     if (candidateList.length === 0) {
       setSimilarityFeedback('Belum ada pakaian lain di lemari untuk dibandingkan.');
@@ -120,8 +124,12 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
         category: category.trim(),
         label: label.trim(),
         aiAttributes,
+        imageEmbedding,
+        file,
+        storagePath: initialData?.storagePath,
+        imageUrl: initialData?.imageUrl,
       };
-      const parsedMatches = findSimilarItemsByFormula(currentItemData, candidateList);
+      const parsedMatches = await findSimilarItemsWithVision(currentItemData, candidateList);
       setSimilarMatches(parsedMatches);
       if (parsedMatches.length === 0) {
         setSimilarityFeedback('Tidak ditemukan pakaian serupa di lemarimu (skor kemiripan < 50%).');
@@ -205,6 +213,7 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
         category: cleanCategory, 
         label: cleanLabel, 
         aiAttributes,
+        imageEmbedding,
         storagePath,
         imageUrl 
       });
@@ -271,7 +280,10 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
       );
 
       try {
-        const rawAi = await callGeminiVision(newItems[i].file);
+        const [rawAi, embeddingVec] = await Promise.all([
+          callGeminiVision(newItems[i].file),
+          getImageEmbedding(newItems[i].file),
+        ]);
         const parsed = parseAndValidateClothingAiResponse(rawAi);
         setBatchItems((prev) =>
           prev.map((it) =>
@@ -282,6 +294,7 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
                   category: parsed.category,
                   label: parsed.label,
                   aiAttributes: parsed.aiAttributes || null,
+                  imageEmbedding: embeddingVec || null,
                   status: 'done',
                 }
               : it
@@ -367,6 +380,7 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
           category: item.category.trim(),
           label: item.label.trim(),
           aiAttributes: item.aiAttributes || null,
+          imageEmbedding: item.imageEmbedding || null,
           storagePath: targetPath,
           imageUrl: downloadUrl,
         });

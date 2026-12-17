@@ -1,0 +1,95 @@
+{
+  "accuracy": 100,
+  "results": [
+    {
+      "no": 1,
+      "target": "Kaos Polos Hitam",
+      "candidate": "Kaos Distro Hitam Grafis",
+      "expected": "Mirip",
+      "aiScore": "75%",
+      "aiReason": "Sama-sama merupakan jenis pakaian atasan kaos berwarna dasar hitam dengan gaya kasual.",
+      "status": "TEPAT"
+    },
+    {
+      "no": 2,
+      "target": "Kemeja Flanel Merah Kotak",
+      "candidate": "Kemeja Flanel Maroon Lengan Panjang",
+      "expected": "Mirip",
+      "aiScore": "90%",
+      "aiReason": "Sama-sama merupakan kemeja flanel berlengan panjang dengan motif kotak dan gaya kasual bernuansa merah.",
+      "status": "TEPAT"
+    },
+    {
+      "no": 3,
+      "target": "Celana Jeans Slim Fit Biru",
+      "candidate": "Celana Jeans Straight Cut Biru",
+      "expected": "Mirip",
+      "aiScore": "75%",
+      "aiReason": "Keduanya adalah celana jeans bergaya casual berbahan denim meskipun memiliki perbedaan pada warna dan potongan.",
+      "status": "TEPAT"
+    },
+    {
+      "no": 4,
+      "target": "Jaket Hoodie Zipper Abu-abu",
+      "candidate": "Sweater Hoodie Pullover Abu-abu",
+      "expected": "Mirip",
+      "aiScore": "85%",
+      "aiReason": "Sama-sama pakaian kategori jaket dengan warna abu-abu dan model hoodie yang kasual.",
+      "status": "TEPAT"
+    },
+    {
+      "no": 5,
+      "target": "Sepatu Sneakers Putih Kanvas",
+      "candidate": "Sepatu Kets Low Top Putih",
+      "expected": "Mirip",
+      "aiScore": "95%",
+      "aiReason": "Keduanya adalah sepatu casual berwarna putih polos dengan model low top yang sangat mirip.",
+      "status": "TEPAT"
+    },
+    {
+      "no": 6,
+      "target": "Jaket Biker Kulit Tebal Hitam",
+      "candidate": "Celana Pendek Pantai Hawai",
+      "expected": "Beda Jauh",
+      "aiScore": "0%",
+      "aiReason": "Tidak ditemukan kemiripan signifikan (<40%)",
+      "status": "TEPAT"
+    },
+    {
+      "no": 7,
+      "target": "Kaos Singlet Olahraga Putih",
+      "candidate": "Sepatu Pantofel Kulit Formal",
+      "expected": "Beda Jauh",
+      "aiScore": "0%",
+      "aiReason": "Tidak ditemukan kemiripan signifikan (<40%)",
+      "status": "TEPAT"
+    },
+    {
+      "no": 8,
+      "target": "Kemeja Batik Motif Parang",
+      "candidate": "Celana Training Parasut",
+      "expected": "Beda Jauh",
+      "aiScore": "0%",
+      "aiReason": "Tidak ditemukan kemiripan signifikan (<40%)",
+      "status": "TEPAT"
+    },
+    {
+      "no": 9,
+      "target": "Sepatu Futsal Sintetis",
+      "candidate": "Baju Gamis Katun Panjang",
+      "expected": "Beda Jauh",
+      "aiScore": "0%",
+      "aiReason": "Tidak ditemukan kemiripan signifikan (<40%)",
+      "status": "TEPAT"
+    },
+    {
+      "no": 10,
+      "target": "Jas Blazer Pria Formal",
+      "candidate": "Celana Boxer Santai",
+      "expected": "Beda Jauh",
+      "aiScore": "0%",
+      "aiReason": "Tidak ditemukan kemiripan signifikan (<40%)",
+      "status": "TEPAT"
+    }
+  ]
+}

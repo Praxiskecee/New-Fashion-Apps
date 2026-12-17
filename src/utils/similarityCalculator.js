@@ -42,12 +42,25 @@ export const VALID_WARNA = [
 
 export const VALID_MOTIF = [
   'polos',
+  'tulisan',
+  'grafis',
+  'grafiti',
   'garis',
   'kotak',
-  'grafis',
   'floral',
-  'abstrak',
   'batik',
+  'abstrak',
+  'lainnya',
+];
+
+export const VALID_GAYA = [
+  'kasual',
+  'streetwear',
+  'formal',
+  'smart_casual',
+  'sporty',
+  'vintage',
+  'minimalis',
   'lainnya',
 ];
 
@@ -64,16 +77,44 @@ const ADJACENT_COLOR_GROUPS = [
   ['kuning', 'oranye'],
 ];
 
-/**
- * Mengecek apakah dua warna berdekatan (bukan sama persis dan bukan berlawanan)
- */
-const areColorsAdjacent = (c1, c2) => {
+// Pasangan warna berlawanan (mendapat 0 + penalti batas atas skor)
+const OPPOSITE_COLOR_PAIRS = [
+  ['putih', 'hitam'],
+  ['putih', 'biru_tua'],
+  ['putih', 'cokelat'],
+];
+
+// Rumpun motif desain yang berdekatan
+const DESIGN_MOTIF_FAMILY = ['tulisan', 'grafis', 'grafiti'];
+
+// Kelompok gaya berdekatan
+const ADJACENT_STYLE_GROUPS = [
+  ['kasual', 'streetwear'],
+  ['kasual', 'minimalis'],
+  ['formal', 'smart_casual'],
+  ['kasual', 'smart_casual'],
+  ['streetwear', 'sporty'],
+];
+
+export const areColorsOpposite = (c1, c2) => {
   if (!c1 || !c2 || c1 === c2) return false;
-  if ((c1 === 'putih' && c2 === 'hitam') || (c1 === 'hitam' && c2 === 'putih')) {
-    return false;
-  }
+  return OPPOSITE_COLOR_PAIRS.some(
+    (pair) => (pair[0] === c1 && pair[1] === c2) || (pair[1] === c1 && pair[0] === c2)
+  );
+};
+
+export const areColorsAdjacent = (c1, c2) => {
+  if (!c1 || !c2 || c1 === c2) return false;
+  if (areColorsOpposite(c1, c2)) return false;
   return ADJACENT_COLOR_GROUPS.some(
     (group) => group.includes(c1) && group.includes(c2)
+  );
+};
+
+const areStylesAdjacent = (s1, s2) => {
+  if (!s1 || !s2 || s1 === s2) return false;
+  return ADJACENT_STYLE_GROUPS.some(
+    (group) => group.includes(s1) && group.includes(s2)
   );
 };
 
@@ -146,12 +187,12 @@ export const extractStructuredAttributes = (item = {}) => {
       warna_dominan: VALID_WARNA.includes(a.warna_dominan) ? a.warna_dominan : 'lainnya',
       warna_sekunder: a.warna_sekunder && a.warna_sekunder !== '' ? a.warna_sekunder : 'tidak_ada',
       motif: VALID_MOTIF.includes(a.motif) ? a.motif : 'polos',
+      gaya: VALID_GAYA.includes(a.gaya) ? a.gaya : 'kasual',
       panjang_lengan: VALID_PANJANG_LENGAN.includes(a.panjang_lengan) ? a.panjang_lengan : 'tidak_berlaku',
     };
   }
 
   const combined = `${item.name || ''} ${item.category || ''} ${item.label || ''}`.toLowerCase();
-
   const kategori = mapUiCategoryToKategori(item.category, item.name);
 
   let sub_kategori = 'lainnya';
@@ -171,40 +212,58 @@ export const extractStructuredAttributes = (item = {}) => {
   else if (/pantofel|formal/.test(combined) && kategori === 'alas_kaki') sub_kategori = 'sepatu_formal';
   else if (/sandal/.test(combined)) sub_kategori = 'sandal';
 
+  // Deteksi warna berdasarkan kemunculan paling awal di teks (nama -> kategori -> label)
   const colorKeywords = [
-    ['biru_tua', /biru tua|navy|dongker/],
-    ['biru_muda', /biru muda|sky blue|biru/],
-    ['abu_abu', /abu-abu|abu abu|abu|grey|gray|misty/],
-    ['putih', /putih|white/],
-    ['hitam', /hitam|black/],
-    ['krem', /krem|cream|beige|khaki/],
-    ['cokelat', /cokelat|coklat|brown/],
-    ['maroon', /maroon|marun/],
-    ['merah', /merah|red/],
-    ['hijau', /hijau|green|army|olive/],
-    ['kuning', /kuning|yellow/],
-    ['ungu', /ungu|purple/],
-    ['pink', /pink|merah muda/],
-    ['oranye', /oranye|orange/],
+    ['biru_tua', /\b(biru tua|navy|dongker)\b/],
+    ['biru_muda', /\b(biru muda|sky blue|biru)\b/],
+    ['abu_abu', /\b(abu-abu|abu abu|abu|grey|gray|misty)\b/],
+    ['putih', /\b(putih|white)\b/],
+    ['hitam', /\b(hitam|black)\b/],
+    ['krem', /\b(krem|cream|beige|khaki)\b/],
+    ['cokelat', /\b(cokelat|coklat|brown)\b/],
+    ['maroon', /\b(maroon|marun)\b/],
+    ['merah', /\b(merah|red)\b/],
+    ['hijau', /\b(hijau|green|army|olive)\b/],
+    ['kuning', /\b(kuning|yellow)\b/],
+    ['ungu', /\b(ungu|purple)\b/],
+    ['pink', /\b(pink|merah muda)\b/],
+    ['oranye', /\b(oranye|orange)\b/],
   ];
 
-  const foundColors = [];
+  const foundColorMatches = [];
   for (const [colorKey, regex] of colorKeywords) {
-    if (regex.test(combined) && !foundColors.includes(colorKey)) {
-      foundColors.push(colorKey);
+    const match = regex.exec(combined);
+    if (match) {
+      foundColorMatches.push({ colorKey, index: match.index });
     }
   }
+  foundColorMatches.sort((a, b) => a.index - b.index);
 
-  const warna_dominan = foundColors[0] || 'lainnya';
-  const warna_sekunder = foundColors[1] || 'tidak_ada';
+  const uniqueColors = [];
+  for (const m of foundColorMatches) {
+    if (!uniqueColors.includes(m.colorKey)) uniqueColors.push(m.colorKey);
+  }
+
+  const warna_dominan = uniqueColors[0] || 'lainnya';
+  const warna_sekunder = uniqueColors[1] || 'tidak_ada';
 
   let motif = 'polos';
-  if (/kotak|flanel|plaid/.test(combined)) motif = 'kotak';
+  if (/grafiti|graffiti/.test(combined)) motif = 'grafiti';
+  else if (/tulisan|tipografi|typography|lettering|bertulisan/.test(combined)) motif = 'tulisan';
+  else if (/grafis|graphic|sablon|gambar|print|ilustrasi/.test(combined)) motif = 'grafis';
+  else if (/kotak|flanel|plaid/.test(combined)) motif = 'kotak';
   else if (/garis|stripe/.test(combined)) motif = 'garis';
-  else if (/grafis|sablon|gambar|print/.test(combined)) motif = 'grafis';
   else if (/floral|bunga/.test(combined)) motif = 'floral';
   else if (/batik/.test(combined)) motif = 'batik';
   else if (/abstrak|motif/.test(combined)) motif = 'abstrak';
+
+  let gaya = 'kasual';
+  if (/streetwear/.test(combined)) gaya = 'streetwear';
+  else if (/smart casual|semi formal/.test(combined)) gaya = 'smart_casual';
+  else if (/formal|resmi|bisnis/.test(combined)) gaya = 'formal';
+  else if (/sporty|olahraga|gym|futsal|lari/.test(combined)) gaya = 'sporty';
+  else if (/vintage|retro/.test(combined)) gaya = 'vintage';
+  else if (/minimalis/.test(combined)) gaya = 'minimalis';
 
   let panjang_lengan = 'tidak_berlaku';
   if (kategori === 'atasan' || kategori === 'outerwear') {
@@ -213,31 +272,51 @@ export const extractStructuredAttributes = (item = {}) => {
     else panjang_lengan = 'pendek';
   }
 
-  return { kategori, sub_kategori, warna_dominan, warna_sekunder, motif, panjang_lengan };
+  return { kategori, sub_kategori, warna_dominan, warna_sekunder, motif, gaya, panjang_lengan };
 };
 
 /**
- * Menghitung skor kemiripan deterministik (0 - 100) berdasarkan aturan bobot:
- * - Kategori / sub-kategori: 35
- * - Warna dominan: 35
- * - Motif: 15
- * - Panjang lengan: 10
- * - Warna sekunder: 5
- *
- * Batasan keras:
- * - atasan, bawahan, outerwear, dan alas_kaki TIDAK boleh saling dicocokkan.
- * - Warna berdekatan (misal putih & krem) mendapat nilai sebagian.
- * - Warna berlawanan (putih & hitam) mendapat 0.
- *
- * @param {Object} targetItem
- * @param {Object} candidateItem
- * @returns {{ score: number, disqualified: boolean, reason: string, breakdown: Object }}
+ * Menghitung Cosine Similarity (0 - 1) antara dua vektor embedding gambar
  */
-export const calculateClothingSimilarity = (targetItem, candidateItem) => {
+export const cosineSimilarity = (vecA, vecB) => {
+  if (!Array.isArray(vecA) || !Array.isArray(vecB) || vecA.length === 0 || vecA.length !== vecB.length) {
+    return null;
+  }
+
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+
+  for (let i = 0; i < vecA.length; i++) {
+    const a = vecA[i];
+    const b = vecB[i];
+    dot += a * b;
+    normA += a * a;
+    normB += b * b;
+  }
+
+  if (normA === 0 || normB === 0) return 0;
+  return Math.max(0, Math.min(1, dot / (Math.sqrt(normA) * Math.sqrt(normB))));
+};
+
+/**
+ * Menghitung skor kemiripan gabungan (Hybrid):
+ * - Batas keras: kategori utama (atasan, bawahan, outerwear, alas_kaki) tidak boleh campur.
+ * - Skor Atribut Terstruktur (100 poin):
+ *   - Kategori/sub-kategori: 30
+ *   - Warna dominan: 35 (warna berlawanan seperti putih vs hitam = 0 + batas atas total 40%)
+ *   - Motif: 15 (tulisan, grafis, grafiti, polos, dll.)
+ *   - Gaya: 10
+ *   - Panjang lengan: 5
+ *   - Warna sekunder: 5 (tanpa bonus untuk 'tidak_ada')
+ * - Jika visualSimilarity (0..1 dari gemini-embedding-2) tersedia:
+ *   - Skor Akhir = 60% Skor Atribut + 40% Skor Visual Embedding
+ */
+export const calculateClothingSimilarity = (targetItem, candidateItem, visualSimilarity = null) => {
   const target = extractStructuredAttributes(targetItem);
   const candidate = extractStructuredAttributes(candidateItem);
 
-  // Batasan keras: kategori utama harus sama (atasan, bawahan, outerwear, alas_kaki tidak boleh campur)
+  // Batasan keras: kategori utama harus sama
   if (target.kategori !== candidate.kategori) {
     return {
       score: 0,
@@ -247,97 +326,126 @@ export const calculateClothingSimilarity = (targetItem, candidateItem) => {
         kategori: 0,
         warna_dominan: 0,
         motif: 0,
+        gaya: 0,
         panjang_lengan: 0,
         warna_sekunder: 0,
+        atribut_total: 0,
+        visual_embedding: 0,
       },
     };
   }
 
-  // 1. Kategori / sub-kategori (maks 35)
-  let kategoriScore = 20; // sama kategori utama, sub-kategori berbeda
-  if (
-    target.sub_kategori === candidate.sub_kategori &&
-    target.sub_kategori !== 'lainnya'
-  ) {
-    kategoriScore = 35;
-  } else if (target.sub_kategori === 'lainnya' && candidate.sub_kategori === 'lainnya') {
+  // 1. Kategori / sub-kategori (maks 30)
+  let kategoriScore = 15;
+  if (target.sub_kategori === candidate.sub_kategori && target.sub_kategori !== 'lainnya') {
     kategoriScore = 30;
+  } else if (target.sub_kategori === 'lainnya' && candidate.sub_kategori === 'lainnya') {
+    kategoriScore = 25;
   }
 
   // 2. Warna dominan (maks 35)
   let warnaDominanScore = 0;
-  if (
-    target.warna_dominan === candidate.warna_dominan &&
-    target.warna_dominan !== 'lainnya'
-  ) {
+  const isOppositeDominant = areColorsOpposite(target.warna_dominan, candidate.warna_dominan);
+  if (target.warna_dominan === candidate.warna_dominan && target.warna_dominan !== 'lainnya') {
     warnaDominanScore = 35;
   } else if (areColorsAdjacent(target.warna_dominan, candidate.warna_dominan)) {
-    warnaDominanScore = 20; // nilai sebagian untuk warna berdekatan (misal putih & krem)
+    warnaDominanScore = 18;
   }
 
-  // 3. Motif (maks 15)
+  // 3. Motif & tipe desain (maks 15)
   let motifScore = 0;
   if (target.motif === candidate.motif) {
     motifScore = 15;
+  } else if (DESIGN_MOTIF_FAMILY.includes(target.motif) && DESIGN_MOTIF_FAMILY.includes(candidate.motif)) {
+    motifScore = 8; // tulisan <-> grafis <-> grafiti (satu rumpun desain)
   } else if (target.motif !== 'polos' && candidate.motif !== 'polos') {
-    motifScore = 7; // sama-sama bermotif tapi jenis berbeda
+    motifScore = 4;
   }
 
-  // 4. Panjang lengan (maks 10)
+  // 4. Gaya pakaian (maks 10)
+  let gayaScore = 0;
+  if (target.gaya === candidate.gaya) {
+    gayaScore = 10;
+  } else if (areStylesAdjacent(target.gaya, candidate.gaya)) {
+    gayaScore = 5;
+  }
+
+  // 5. Panjang lengan (maks 5)
   let panjangLenganScore = 0;
   if (
-    target.panjang_lengan === candidate.panjang_lengan &&
-    target.panjang_lengan !== 'tidak_berlaku'
+    (target.panjang_lengan === candidate.panjang_lengan && target.panjang_lengan !== 'tidak_berlaku') ||
+    (target.panjang_lengan === 'tidak_berlaku' && candidate.panjang_lengan === 'tidak_berlaku')
   ) {
-    panjangLenganScore = 10;
-  } else if (
-    target.panjang_lengan === 'tidak_berlaku' &&
-    candidate.panjang_lengan === 'tidak_berlaku'
-  ) {
-    panjangLenganScore = 10;
+    panjangLenganScore = 5;
   }
 
-  // 5. Warna sekunder (maks 5)
+  // 6. Warna sekunder (maks 5, tidak memberi bonus untuk 'tidak_ada')
   let warnaSekunderScore = 0;
-  if (target.warna_sekunder === candidate.warna_sekunder) {
-    warnaSekunderScore = 5;
-  } else if (areColorsAdjacent(target.warna_sekunder, candidate.warna_sekunder)) {
-    warnaSekunderScore = 2;
+  if (
+    target.warna_sekunder !== 'tidak_ada' &&
+    candidate.warna_sekunder !== 'tidak_ada'
+  ) {
+    if (target.warna_sekunder === candidate.warna_sekunder) {
+      warnaSekunderScore = 5;
+    } else if (areColorsAdjacent(target.warna_sekunder, candidate.warna_sekunder)) {
+      warnaSekunderScore = 2;
+    }
   }
 
-  const totalScore =
+  const rawAttributeScore =
     kategoriScore +
     warnaDominanScore +
     motifScore +
+    gayaScore +
     panjangLenganScore +
     warnaSekunderScore;
 
+  const hasVisual = typeof visualSimilarity === 'number' && !Number.isNaN(visualSimilarity);
+  const visualScore100 = hasVisual ? Math.round(visualSimilarity * 100) : 0;
+
+  let finalScore = hasVisual
+    ? Math.round(rawAttributeScore * 0.6 + visualScore100 * 0.4)
+    : rawAttributeScore;
+
+  // Penalti ketat: jika warna dasar berlawanan (misal putih vs hitam), batas atas skor adalah 40%
+  if (isOppositeDominant) {
+    finalScore = Math.min(finalScore, 40);
+  }
+
   const reasons = [];
-  if (kategoriScore === 35) reasons.push(`sama-sama ${target.sub_kategori.replace('_', ' ')}`);
+  if (kategoriScore === 30) reasons.push(`sama-sama ${target.sub_kategori.replace('_', ' ')}`);
   else reasons.push(`sama-sama ${target.kategori}`);
 
-  if (warnaDominanScore === 35) reasons.push(`warna dominan ${target.warna_dominan.replace('_', ' ')}`);
+  if (warnaDominanScore === 35) reasons.push(`warna dasar ${target.warna_dominan.replace('_', ' ')}`);
   else if (warnaDominanScore > 0) reasons.push(`warna berdekatan (${target.warna_dominan} & ${candidate.warna_dominan})`);
+  else if (isOppositeDominant) reasons.push(`warna dasar berlawanan (${target.warna_dominan} vs ${candidate.warna_dominan})`);
 
   if (motifScore === 15) reasons.push(`motif ${target.motif}`);
+  else if (motifScore >= 8) reasons.push(`gaya desain senada (${target.motif} & ${candidate.motif})`);
+
+  if (hasVisual) {
+    reasons.push(`kemiripan visual ${visualScore100}%`);
+  }
 
   return {
-    score: totalScore,
+    score: finalScore,
     disqualified: false,
     reason: reasons.join(', '),
     breakdown: {
       kategori: kategoriScore,
       warna_dominan: warnaDominanScore,
       motif: motifScore,
+      gaya: gayaScore,
       panjang_lengan: panjangLenganScore,
       warna_sekunder: warnaSekunderScore,
+      atribut_total: rawAttributeScore,
+      visual_embedding: visualScore100,
     },
   };
 };
 
 /**
- * Mencari pakaian yang mirip dari daftar kandidat menggunakan rumus deterministik.
- * Hanya menampilkan item dengan skor >= 50, diurutkan dari yang tertinggi.
+ * Pencocokan sinkron berbasis atribut terstruktur (digunakan sebagai fallback / unit test)
  */
 export const findSimilarItemsByFormula = (targetItem, candidateItems = []) => {
   if (!targetItem || !Array.isArray(candidateItems) || candidateItems.length === 0) {

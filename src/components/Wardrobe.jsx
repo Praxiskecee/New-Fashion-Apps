@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Navbar from './Navbar';
 import SecureImage from './SecureImage';
-import { findSimilarItemsByFormula } from '../utils/similarityCalculator';
+import { findSimilarItemsWithVision } from '../services/geminiService';
 
 const FILTER_CATEGORIES = ['Semua', 'Baju', 'Celana', 'Jaket', 'Sepatu', 'Lainnya'];
 
@@ -60,7 +60,7 @@ const Wardrobe = ({ user, items, loading, onNavigate, onEdit, onDelete, initialC
     });
   }, [items, selectedCategory, searchQuery]);
 
-  const handleFindSimilar = (targetOverride = null) => {
+  const handleFindSimilar = async (targetOverride = null) => {
     const target = targetOverride || previewItem;
     if (!target) return;
     const candidateItems = (items || []).filter(item => item.id !== target.id);
@@ -76,7 +76,7 @@ const Wardrobe = ({ user, items, loading, onNavigate, onEdit, onDelete, initialC
     setHasSearchedSimilar(true);
 
     try {
-      const matches = findSimilarItemsByFormula(target, candidateItems);
+      const matches = await findSimilarItemsWithVision(target, candidateItems);
       setSimilarItems(matches);
       if (matches.length === 0) {
         setSimilarityFeedback('Tidak ditemukan pakaian lain yang mirip (skor kemiripan < 50%).');

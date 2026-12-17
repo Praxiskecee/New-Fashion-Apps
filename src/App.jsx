@@ -97,6 +97,7 @@ function App() {
         category: data.category,
         label: data.label,
         aiAttributes: data.aiAttributes || null,
+        imageEmbedding: data.imageEmbedding || null,
         storagePath: data.storagePath || '',
         imageUrl: data.imageUrl || '',
         updatedAt: new Date().toISOString()
@@ -130,6 +131,7 @@ function App() {
           category: item.category,
           label: item.label,
           aiAttributes: item.aiAttributes || null,
+          imageEmbedding: item.imageEmbedding || null,
           storagePath: item.storagePath || '',
           imageUrl: item.imageUrl || '',
           createdAt: new Date().toISOString(),
