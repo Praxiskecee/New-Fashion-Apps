@@ -3,8 +3,9 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../firebase';
 import SecureImage, { extractStoragePath } from './SecureImage';
 import CameraModal from './CameraModal';
-import { callGeminiVision, findSimilarClothing } from '../services/geminiService';
-import { parseAndValidateClothingAiResponse, parseAndValidateSimilarItemsResponse } from '../utils/aiResponseParser';
+import { callGeminiVision } from '../services/geminiService';
+import { parseAndValidateClothingAiResponse } from '../utils/aiResponseParser';
+import { findSimilarItemsByFormula } from '../utils/similarityCalculator';
 
 const sanitizeFileName = (fileName) => {
   const extension = fileName.split('.').pop();
@@ -21,6 +22,7 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
   const [name, setName] = useState(initialData?.name || '');
   const [category, setCategory] = useState(initialData?.category || '');
   const [label, setLabel] = useState(initialData?.label || '');
+  const [aiAttributes, setAiAttributes] = useState(initialData?.aiAttributes || null);
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [error, setError] = useState('');
@@ -86,6 +88,7 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
       setName(result.name);
       setCategory(result.category);
       setLabel(result.label);
+      setAiAttributes(result.aiAttributes || null);
       setAiMessage('✨ Berhasil diisi otomatis oleh AI! Anda tetap dapat meninjau dan mengedit nilainya.');
     } catch (err) {
       console.warn('Gagal analisis AI:', err);
@@ -95,7 +98,7 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
     }
   };
 
-  const handleCheckSimilarity = async () => {
+  const handleCheckSimilarity = () => {
     const candidateList = (existingItems || []).filter(item => item.id !== initialData?.id);
     if (candidateList.length === 0) {
       setSimilarityFeedback('Belum ada pakaian lain di lemari untuk dibandingkan.');
@@ -116,12 +119,12 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
         name: name.trim(),
         category: category.trim(),
         label: label.trim(),
+        aiAttributes,
       };
-      const rawSimilar = await findSimilarClothing(currentItemData, candidateList);
-      const parsedMatches = parseAndValidateSimilarItemsResponse(rawSimilar, candidateList);
+      const parsedMatches = findSimilarItemsByFormula(currentItemData, candidateList);
       setSimilarMatches(parsedMatches);
       if (parsedMatches.length === 0) {
-        setSimilarityFeedback('Tidak ditemukan pakaian serupa di lemarimu (pakaian ini unik!).');
+        setSimilarityFeedback('Tidak ditemukan pakaian serupa di lemarimu (skor kemiripan < 50%).');
       }
     } catch (simErr) {
       console.warn('Pengecekan kemiripan gagal:', simErr);
@@ -201,6 +204,7 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
         name: cleanName, 
         category: cleanCategory, 
         label: cleanLabel, 
+        aiAttributes,
         storagePath,
         imageUrl 
       });
@@ -277,6 +281,7 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
                   name: parsed.name,
                   category: parsed.category,
                   label: parsed.label,
+                  aiAttributes: parsed.aiAttributes || null,
                   status: 'done',
                 }
               : it
@@ -361,6 +366,7 @@ const ItemForm = ({ initialData, onSave, onSaveBatch, onCancel, user, existingIt
           name: item.name.trim(),
           category: item.category.trim(),
           label: item.label.trim(),
+          aiAttributes: item.aiAttributes || null,
           storagePath: targetPath,
           imageUrl: downloadUrl,
         });

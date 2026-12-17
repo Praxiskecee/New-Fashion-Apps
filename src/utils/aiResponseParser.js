@@ -1,10 +1,25 @@
+import {
+  VALID_KATEGORI,
+  VALID_SUB_KATEGORI,
+  VALID_WARNA,
+  VALID_MOTIF,
+  VALID_PANJANG_LENGAN,
+  mapKategoriToUiCategory,
+} from './similarityCalculator';
+
+const normalizeEnum = (val, validList, fallback) => {
+  if (typeof val !== 'string') return fallback;
+  const clean = val.trim().toLowerCase().replace(/\s+/g, '_');
+  return validList.includes(clean) ? clean : fallback;
+};
+
 /**
  * Parser & Sanitizer untuk respons Gemini AI
  * Memastikan output mentah dari AI dibersihkan, di-parse secara aman,
  * dan divalidasi strukturnya agar tidak menyebabkan error/crash di UI.
  * 
  * @param {string} rawResponse - Teks mentah dari AI
- * @returns {{ category: string, color: string, style: string, name: string, label: string }}
+ * @returns {{ category: string, color: string, style: string, name: string, label: string, aiAttributes: Object }}
  */
 export const parseAndValidateClothingAiResponse = (rawResponse) => {
   if (!rawResponse || typeof rawResponse !== 'string') {
@@ -37,37 +52,33 @@ export const parseAndValidateClothingAiResponse = (rawResponse) => {
     throw new Error('Format data AI tidak berupa objek yang valid.');
   }
 
-  // 4. Validasi & Sanitasi Field
-  const validCategories = ['Baju', 'Celana', 'Jaket', 'Sepatu', 'Lainnya'];
-  let category = typeof parsed.category === 'string' ? parsed.category.trim() : 'Lainnya';
-  if (!validCategories.includes(category)) {
-    // Normalisasi jika model mengembalikan huruf kecil/campuran
-    const matched = validCategories.find(c => c.toLowerCase() === category.toLowerCase());
-    category = matched || 'Lainnya';
-  }
+  // 4. Validasi & Sanitasi Field Terstruktur (Nilai Tetap)
+  const aiAttributes = {
+    kategori: normalizeEnum(parsed.kategori, VALID_KATEGORI, 'lainnya'),
+    sub_kategori: normalizeEnum(parsed.sub_kategori, VALID_SUB_KATEGORI, 'lainnya'),
+    warna_dominan: normalizeEnum(parsed.warna_dominan, VALID_WARNA, 'putih'),
+    warna_sekunder: normalizeEnum(parsed.warna_sekunder, ['tidak_ada', ...VALID_WARNA], 'tidak_ada'),
+    motif: normalizeEnum(parsed.motif, VALID_MOTIF, 'polos'),
+    panjang_lengan: normalizeEnum(parsed.panjang_lengan, VALID_PANJANG_LENGAN, 'tidak_berlaku'),
+  };
 
-  const color = typeof parsed.color === 'string' ? parsed.color.trim() : '';
-  const style = typeof parsed.style === 'string' ? parsed.style.trim() : '';
+  const category = mapKategoriToUiCategory(aiAttributes.kategori);
+  const colorReadable =
+    aiAttributes.warna_sekunder !== 'tidak_ada'
+      ? `${aiAttributes.warna_dominan.replace(/_/g, ' ')} & ${aiAttributes.warna_sekunder.replace(/_/g, ' ')}`
+      : `${aiAttributes.warna_dominan.replace(/_/g, ' ')} (${aiAttributes.motif})`;
+  const style = typeof parsed.style === 'string' ? parsed.style.trim() : 'Casual';
   const name = typeof parsed.name === 'string' ? parsed.name.trim() : '';
 
-  // Buat label pakaian informatif menggabungkan style dan warna
-  let label = '';
-  if (style && color) {
-    label = `${style} (${color})`;
-  } else if (style) {
-    label = style;
-  } else if (color) {
-    label = color;
-  } else {
-    label = category;
-  }
+  const label = style ? `${style} - ${colorReadable}` : colorReadable;
 
   return {
     category,
-    color,
+    color: colorReadable,
     style,
-    name: name || `${category} ${color}`.trim(),
+    name: name || `${aiAttributes.sub_kategori.replace(/_/g, ' ')} ${aiAttributes.warna_dominan.replace(/_/g, ' ')}`.trim(),
     label,
+    aiAttributes,
   };
 };
 

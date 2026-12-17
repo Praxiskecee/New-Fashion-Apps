@@ -1,4 +1,11 @@
 import { GoogleGenAI, Type } from '@google/genai';
+import {
+  VALID_KATEGORI,
+  VALID_SUB_KATEGORI,
+  VALID_WARNA,
+  VALID_MOTIF,
+  VALID_PANJANG_LENGAN,
+} from '../utils/similarityCalculator';
 
 /**
  * Konversi file gambar browser (File / Blob) menjadi part inlineData (Base64)
@@ -52,12 +59,15 @@ export const callGeminiVision = async (imageFile) => {
   const imagePart = await fileToGenerativePart(imageFile);
 
   const prompt = `Analisis foto pakaian/fashion item ini secara teliti.
-Identifikasi dan kembalikan atribut pakaian dalam format JSON yang valid.
-Aturan pengisian:
-- category: Harus salah satu dari pilihan: "Baju", "Celana", "Jaket", "Sepatu", atau "Lainnya".
-- color: Warna dominan atau kombinasi warna pakaian (misal: "Hitam Polos", "Biru Navy & Putih").
-- style: Gaya atau nuansa pakaian (misal: "Casual Santai", "Formal Bisnis", "Streetwear", "Vintage").
-- name: Rekomendasi nama singkat dan representatif (misal: "Kemeja Flanel Kotak Merah").`;
+Kembalikan HANYA format JSON murni dengan nilai tetap sesuai daftar pilihan berikut:
+- kategori: Salah satu dari ${VALID_KATEGORI.join(', ')} (atasan = kaos/kemeja/polo/blouse/sweater, outerwear = hoodie/jaket/blazer/cardigan, bawahan = celana/rok, alas_kaki = sepatu/sandal).
+- sub_kategori: Salah satu dari ${VALID_SUB_KATEGORI.join(', ')}.
+- warna_dominan: Warna paling dominan, pilih satu dari ${VALID_WARNA.join(', ')}.
+- warna_sekunder: Warna tambahan/motif jika ada, atau "tidak_ada", pilih satu dari ${['tidak_ada', ...VALID_WARNA].join(', ')}.
+- motif: Salah satu dari ${VALID_MOTIF.join(', ')}.
+- panjang_lengan: Salah satu dari ${VALID_PANJANG_LENGAN.join(', ')} (gunakan "tidak_berlaku" jika bawahan atau alas_kaki).
+- style: Gaya busana singkat dalam Bahasa Indonesia (misal: "Casual Santai", "Formal", "Streetwear").
+- name: Rekomendasi nama singkat pakaian dalam Bahasa Indonesia (misal: "Kaos Putih Motif Abu-abu").`;
 
   const modelList = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.7-flash'];
   let response = null;
@@ -73,14 +83,29 @@ Aturan pengisian:
           responseSchema: {
             type: Type.OBJECT,
             properties: {
-              category: {
+              kategori: {
                 type: Type.STRING,
-                description: 'Kategori pakaian',
-                enum: ['Baju', 'Celana', 'Jaket', 'Sepatu', 'Lainnya'],
+                enum: VALID_KATEGORI,
               },
-              color: {
+              sub_kategori: {
                 type: Type.STRING,
-                description: 'Warna dominan pakaian',
+                enum: VALID_SUB_KATEGORI,
+              },
+              warna_dominan: {
+                type: Type.STRING,
+                enum: VALID_WARNA,
+              },
+              warna_sekunder: {
+                type: Type.STRING,
+                enum: ['tidak_ada', ...VALID_WARNA],
+              },
+              motif: {
+                type: Type.STRING,
+                enum: VALID_MOTIF,
+              },
+              panjang_lengan: {
+                type: Type.STRING,
+                enum: VALID_PANJANG_LENGAN,
               },
               style: {
                 type: Type.STRING,
@@ -91,7 +116,16 @@ Aturan pengisian:
                 description: 'Rekomendasi nama ringkas pakaian',
               },
             },
-            required: ['category', 'color', 'style', 'name'],
+            required: [
+              'kategori',
+              'sub_kategori',
+              'warna_dominan',
+              'warna_sekunder',
+              'motif',
+              'panjang_lengan',
+              'style',
+              'name',
+            ],
           },
         },
       });

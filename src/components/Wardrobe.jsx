@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Navbar from './Navbar';
 import SecureImage from './SecureImage';
-import { findSimilarClothing } from '../services/geminiService';
-import { parseAndValidateSimilarItemsResponse } from '../utils/aiResponseParser';
+import { findSimilarItemsByFormula } from '../utils/similarityCalculator';
 
 const FILTER_CATEGORIES = ['Semua', 'Baju', 'Celana', 'Jaket', 'Sepatu', 'Lainnya'];
 
@@ -52,7 +51,7 @@ const Wardrobe = ({ user, items, loading, onNavigate, onEdit, onDelete, initialC
     });
   }, [items, selectedCategory, searchQuery]);
 
-  const handleFindSimilar = async () => {
+  const handleFindSimilar = () => {
     if (!previewItem) return;
     const candidateItems = (items || []).filter(item => item.id !== previewItem.id);
     if (candidateItems.length === 0) {
@@ -67,11 +66,10 @@ const Wardrobe = ({ user, items, loading, onNavigate, onEdit, onDelete, initialC
     setHasSearchedSimilar(true);
 
     try {
-      const raw = await findSimilarClothing(previewItem, candidateItems);
-      const matches = parseAndValidateSimilarItemsResponse(raw, candidateItems);
+      const matches = findSimilarItemsByFormula(previewItem, candidateItems);
       setSimilarItems(matches);
       if (matches.length === 0) {
-        setSimilarityFeedback('Tidak ditemukan pakaian lain yang mirip (pakaian ini unik!).');
+        setSimilarityFeedback('Tidak ditemukan pakaian lain yang mirip (skor kemiripan < 50%).');
       }
     } catch (err) {
       console.warn('Gagal mencari kemiripan pakaian:', err);
