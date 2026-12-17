@@ -19,12 +19,21 @@ const Wardrobe = ({ user, items, loading, onNavigate, onEdit, onDelete, initialC
     setSelectedCategory(initialCategory || 'Semua');
   }, [initialCategory]);
 
-  useEffect(() => {
+  const openPreview = (item) => {
+    setPreviewItem(item);
     setSimilarItems([]);
     setIsFindingSimilar(false);
     setHasSearchedSimilar(false);
     setSimilarityFeedback('');
-  }, [previewItem]);
+  };
+
+  const closePreview = () => {
+    setPreviewItem(null);
+    setSimilarItems([]);
+    setIsFindingSimilar(false);
+    setHasSearchedSimilar(false);
+    setSimilarityFeedback('');
+  };
 
   const categoryCounts = useMemo(() => {
     return items.reduce((acc, it) => {
@@ -51,9 +60,10 @@ const Wardrobe = ({ user, items, loading, onNavigate, onEdit, onDelete, initialC
     });
   }, [items, selectedCategory, searchQuery]);
 
-  const handleFindSimilar = () => {
-    if (!previewItem) return;
-    const candidateItems = (items || []).filter(item => item.id !== previewItem.id);
+  const handleFindSimilar = (targetOverride = null) => {
+    const target = targetOverride || previewItem;
+    if (!target) return;
+    const candidateItems = (items || []).filter(item => item.id !== target.id);
     if (candidateItems.length === 0) {
       setSimilarityFeedback('Belum ada pakaian lain di lemari untuk dibandingkan.');
       setHasSearchedSimilar(true);
@@ -66,7 +76,7 @@ const Wardrobe = ({ user, items, loading, onNavigate, onEdit, onDelete, initialC
     setHasSearchedSimilar(true);
 
     try {
-      const matches = findSimilarItemsByFormula(previewItem, candidateItems);
+      const matches = findSimilarItemsByFormula(target, candidateItems);
       setSimilarItems(matches);
       if (matches.length === 0) {
         setSimilarityFeedback('Tidak ditemukan pakaian lain yang mirip (skor kemiripan < 50%).');
@@ -77,6 +87,11 @@ const Wardrobe = ({ user, items, loading, onNavigate, onEdit, onDelete, initialC
     } finally {
       setIsFindingSimilar(false);
     }
+  };
+
+  const handleOpenFindSimilar = (item) => {
+    setPreviewItem(item);
+    handleFindSimilar(item);
   };
 
   return (
@@ -178,14 +193,14 @@ const Wardrobe = ({ user, items, loading, onNavigate, onEdit, onDelete, initialC
                           src={item.imageUrl} 
                           alt={item.name} 
                           className="w-14 h-14 rounded-lg border border-emerald-100 shrink-0 cursor-pointer shadow-2xs hover:opacity-85 transition"
-                          onClick={() => setPreviewItem(item)}
+                          onClick={() => openPreview(item)}
                         />
                       </div>
                     )}
                     <div className="min-w-0">
                       <h3 
                         className="font-semibold text-base text-gray-800 hover:text-emerald-600 cursor-pointer transition-colors truncate"
-                        onClick={() => (item.storagePath || item.imageUrl) && setPreviewItem(item)}
+                        onClick={() => (item.storagePath || item.imageUrl) && openPreview(item)}
                       >
                         {item.name || 'Data Pakaian'}
                       </h3>
@@ -198,7 +213,7 @@ const Wardrobe = ({ user, items, loading, onNavigate, onEdit, onDelete, initialC
                       {(item.storagePath || item.imageUrl) && (
                         <button 
                           type="button"
-                          onClick={() => setPreviewItem(item)}
+                          onClick={() => openPreview(item)}
                           className="text-xs text-emerald-600 hover:text-emerald-700 hover:underline mt-1.5 font-medium inline-flex items-center gap-1 cursor-pointer"
                         >
                           <span>🔍</span> Lihat Pratinjau
@@ -206,7 +221,18 @@ const Wardrobe = ({ user, items, loading, onNavigate, onEdit, onDelete, initialC
                       )}
                     </div>
                   </div>
-                  <div className="flex gap-2 shrink-0 ml-2">
+                  <div className="flex items-center gap-2 shrink-0 ml-2">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenFindSimilar(item)}
+                      title="Cari Pakaian yang Mirip (Find Similar Items)"
+                      aria-label="Cari Pakaian yang Mirip"
+                      className="p-2 border border-emerald-200 bg-emerald-50 text-emerald-700 rounded-lg hover:bg-emerald-100 transition cursor-pointer flex items-center justify-center"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
+                      </svg>
+                    </button>
                     <button 
                       className="px-3.5 sm:px-4 py-1.5 border border-emerald-200 text-emerald-700 rounded-lg hover:bg-emerald-50 text-xs sm:text-sm font-medium transition cursor-pointer"
                       onClick={() => onEdit(item)}
@@ -233,7 +259,7 @@ const Wardrobe = ({ user, items, loading, onNavigate, onEdit, onDelete, initialC
       {previewItem && (
         <div 
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setPreviewItem(null)}
+          onClick={closePreview}
         >
           <div 
             className="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150 border border-emerald-100"
@@ -246,7 +272,7 @@ const Wardrobe = ({ user, items, loading, onNavigate, onEdit, onDelete, initialC
                 <p className="text-xs text-emerald-700 mt-0.5 font-medium">{previewItem.category} • {previewItem.label}</p>
               </div>
               <button 
-                onClick={() => setPreviewItem(null)}
+                onClick={closePreview}
                 className="w-8 h-8 rounded-full border border-emerald-200 bg-white flex items-center justify-center hover:bg-emerald-100 text-emerald-700 font-bold transition cursor-pointer"
                 aria-label="Tutup"
               >
@@ -279,7 +305,7 @@ const Wardrobe = ({ user, items, loading, onNavigate, onEdit, onDelete, initialC
                   </h4>
                   <button
                     type="button"
-                    onClick={handleFindSimilar}
+                    onClick={() => handleFindSimilar()}
                     disabled={isFindingSimilar}
                     className="px-2.5 py-1 text-xs font-medium text-white bg-emerald-500 hover:bg-emerald-600 rounded-md transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1 shrink-0 shadow-2xs"
                   >
@@ -337,7 +363,7 @@ const Wardrobe = ({ user, items, loading, onNavigate, onEdit, onDelete, initialC
             {/* Modal Footer */}
             <div className="p-3 border-t border-emerald-100 flex justify-end bg-white">
               <button 
-                onClick={() => setPreviewItem(null)}
+                onClick={closePreview}
                 className="px-6 py-2 border border-emerald-200 text-emerald-700 rounded-lg hover:bg-emerald-50 text-sm font-medium transition cursor-pointer"
               >
                 Tutup

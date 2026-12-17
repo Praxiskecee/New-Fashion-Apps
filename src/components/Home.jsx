@@ -40,7 +40,7 @@ const Home = ({ user, items, loading, onNavigate, onOpenWardrobeCategory }) => {
 
   // 4 pakaian terbaru untuk pratinjau cepat di Dashboard
   const recentItems = useMemo(() => {
-    return [...items].reverse().slice(0, 4);
+    return items.slice(0, 4);
   }, [items]);
 
   return (

@@ -46,10 +46,16 @@ function App() {
       const snapshot = await get(itemsQuery);
       if (snapshot.exists()) {
         const data = snapshot.val();
-        const fetchedItems = Object.keys(data).map(key => ({
-          id: key,
-          ...data[key]
-        }));
+        const fetchedItems = Object.keys(data)
+          .map(key => ({
+            id: key,
+            ...data[key]
+          }))
+          .sort((a, b) => {
+            const timeA = new Date(a.createdAt || a.updatedAt || 0).getTime();
+            const timeB = new Date(b.createdAt || b.updatedAt || 0).getTime();
+            return timeB - timeA;
+          });
         setItems(fetchedItems);
       } else {
         setItems([]);
